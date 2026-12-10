@@ -42,7 +42,7 @@ const adminNav = [
 ]
 
 const MENU_BUTTON =
-  "h-10 rounded-lg px-3 text-[13px] font-medium text-[#cfe2f0] hover:bg-white/10 hover:text-white data-active:text-white data-active:hover:bg-sidebar-accent data-active:shadow-[inset_3px_0_0_#c9a227]"
+  "h-10 rounded-lg px-3 text-[13px] font-medium text-[#cfe2f0] hover:bg-white/10 hover:text-white data-active:text-white data-active:hover:bg-sidebar-accent"
 
 export function AppSidebar() {
   const pathname = usePathname()
