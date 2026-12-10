@@ -1,6 +1,8 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
+// Sidebar pindah ke drawer di bawah `lg` (samakan dengan breakpoint CSS),
+// supaya tablet/desktop-mode tidak menyisakan rail ikon yang memakan lebar.
+const MOBILE_BREAKPOINT = 1024
 
 function subscribe(onChange: () => void) {
   const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
