@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, NetworkError, getCaptcha, login, logout, me } from "./api"
+import {
+  ApiError,
+  NetworkError,
+  getCaptcha,
+  getPelaporanLhpDetail,
+  getPelaporanLhpList,
+  login,
+  logout,
+  me,
+} from "./api"
 import { getLoginErrorMessage, TOKEN_KEY } from "./auth"
 
 describe("login request error handling", () => {
@@ -116,6 +125,65 @@ describe("logout request", () => {
     expect(
       (requestInit.headers as Record<string, string>).Authorization,
     ).toBe("Bearer token-123")
+  })
+})
+
+describe("pelaporan LHP requests", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubToken() {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+  }
+
+  it("sends search and pagination as query params", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          current_page: 2,
+          data: [{ id: "lhp-1" }],
+          last_page: 3,
+          total: 21,
+        }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const result = await getPelaporanLhpList({
+      search: "LHP 1",
+      page: 2,
+      per_page: 10,
+    })
+
+    expect(result.total).toBe(21)
+    const [url] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/pelaporan-penugasan?")
+    expect(String(url)).toContain("search=LHP+1")
+    expect(String(url)).toContain("page=2")
+    expect(String(url)).toContain("per_page=10")
+  })
+
+  it("fetches LHP detail by encoded id", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ pelaporan: { id: "lhp-1" }, temuan: [] }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const detail = await getPelaporanLhpDetail("lhp/1")
+
+    expect(detail.pelaporan.id).toBe("lhp-1")
+    const [url] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/pelaporan-penugasan/lhp%2F1")
   })
 })
 

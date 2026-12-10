@@ -171,6 +171,7 @@ export default function ProfilPage() {
               {error}
             </p>
             <Button
+              nativeButton={false}
               render={<Link href="/login" />}
               variant="outline"
               className="border-[#d3dce4] text-[12.5px] text-[#112438]"

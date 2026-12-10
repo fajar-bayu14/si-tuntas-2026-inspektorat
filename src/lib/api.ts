@@ -57,6 +57,60 @@ export interface TindakLanjut {
   }
 }
 
+export interface Paginated<T> {
+  current_page: number
+  data: T[]
+  last_page: number
+  per_page: number
+  total: number
+  from: number | null
+  to: number | null
+}
+
+export interface PelaporanLhp {
+  id: string
+  rencana_penugasan_id: string
+  nomor_lhp: string
+  tanggal_lhp: string
+  judul_penugasan: string
+  no_st: string
+  objek_pengawasan: string
+  jenis_penugasan: string
+  temuan_count: number
+  rekomendasi_count: number
+}
+
+export type PelaporanLhpDetail = Omit<
+  PelaporanLhp,
+  "temuan_count" | "rekomendasi_count"
+>
+
+export interface RekomendasiLhp {
+  id: string
+  uraian_rekomendasi: string
+  created_by: string
+  created_at: string
+  tindak_lanjut: {
+    id: string
+    status: TindakLanjutStatus
+    alasan_penolakan: string | null
+  } | null
+}
+
+export interface TemuanLhp {
+  id: string
+  judul_temuan: string
+  uraian: string
+  created_by: string
+  created_at: string
+  rekomendasi: RekomendasiLhp[]
+}
+
+export interface PelaporanLhpDetailResponse {
+  pelaporan: PelaporanLhpDetail
+  temuan: TemuanLhp[]
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -145,4 +199,26 @@ export async function getTindakLanjutList(): Promise<TindakLanjut[]> {
 
 export async function logout(): Promise<void> {
   await request<{ message: string }>("/logout", { method: "POST" })
+}
+
+export async function getPelaporanLhpList(
+  params: { search?: string; page?: number; per_page?: number } = {},
+): Promise<Paginated<PelaporanLhp>> {
+  const query = new URLSearchParams()
+  if (params.search) query.set("search", params.search)
+  if (params.page) query.set("page", String(params.page))
+  if (params.per_page) query.set("per_page", String(params.per_page))
+
+  const suffix = query.toString()
+  return request<Paginated<PelaporanLhp>>(
+    `/pelaporan-penugasan${suffix ? `?${suffix}` : ""}`,
+  )
+}
+
+export async function getPelaporanLhpDetail(
+  id: string,
+): Promise<PelaporanLhpDetailResponse> {
+  return request<PelaporanLhpDetailResponse>(
+    `/pelaporan-penugasan/${encodeURIComponent(id)}`,
+  )
 }

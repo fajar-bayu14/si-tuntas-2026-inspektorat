@@ -6,6 +6,7 @@ import gsap from "gsap"
 import { Inbox } from "lucide-react"
 
 import { Reveal } from "@/components/dashboard/reveal"
+import { TindakLanjutStatusBadge } from "@/components/tindak-lanjut/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -29,29 +30,8 @@ import {
   ApiError,
   getTindakLanjutList,
   type TindakLanjut,
-  type TindakLanjutStatus,
 } from "@/lib/api"
 import { getLoginErrorMessage } from "@/lib/auth"
-
-const STATUS_META: Record<TindakLanjutStatus, { label: string; className: string }> =
-  {
-    DIKIRIM: {
-      label: "Dikirim",
-      className: "border-[#cfe2f0] bg-[#e8f1f9] text-[#114898]",
-    },
-    MENUNGGU_VERIFIKASI: {
-      label: "Menunggu Verifikasi",
-      className: "border-[#f0e2b8] bg-[#fbf4e0] text-[#a27b16]",
-    },
-    DITERIMA: {
-      label: "Diterima",
-      className: "border-[#cfe8d8] bg-[#e8f5ec] text-[#2f7a4a]",
-    },
-    DITOLAK: {
-      label: "Ditolak",
-      className: "border-[#f3d3d0] bg-[#fceceb] text-[#b3473d]",
-    },
-  }
 
 function formatDate(value: string | null): string {
   if (!value) {
@@ -62,21 +42,6 @@ function formatDate(value: string | null): string {
     month: "short",
     year: "numeric",
   }).format(new Date(value))
-}
-
-function StatusBadge({ status }: { status: TindakLanjutStatus }) {
-  const meta = STATUS_META[status]
-
-  return (
-    <Badge
-      variant="outline"
-      className={`text-[11px] font-medium ${
-        meta?.className ?? "border-[#d3dce4] bg-[#f6f9fb] text-[#4a5a67]"
-      }`}
-    >
-      {meta?.label ?? status}
-    </Badge>
-  )
 }
 
 export function DaftarTindakLanjut() {
@@ -184,6 +149,7 @@ export function DaftarTindakLanjut() {
                 </p>
                 {error.startsWith("Sesi Anda") ? (
                   <Button
+                    nativeButton={false}
                     render={<Link href="/login" />}
                     variant="outline"
                     className="border-[#d3dce4] text-[12.5px] text-[#112438]"
@@ -256,7 +222,7 @@ export function DaftarTindakLanjut() {
                           }
                         </TableCell>
                         <TableCell className="px-4 py-3.5">
-                          <StatusBadge status={item.status} />
+                          <TindakLanjutStatusBadge status={item.status} />
                         </TableCell>
                         <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#4a5a67] sm:table-cell">
                           {formatDate(item.tenggat)}

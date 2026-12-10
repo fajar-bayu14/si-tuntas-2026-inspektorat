@@ -6,10 +6,9 @@ import { usePathname } from "next/navigation"
 import {
   BadgeCheck,
   BarChart3,
-  ClipboardList,
   FileCheck2,
+  FileText,
   LayoutDashboard,
-  ListChecks,
   Settings,
   UserRound,
 } from "lucide-react"
@@ -31,8 +30,7 @@ import {
 
 const mainNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Temuan", url: "#", icon: ClipboardList },
-  { title: "Rekomendasi", url: "#", icon: ListChecks },
+  { title: "Daftar LHP", url: "/lhp", icon: FileText },
   { title: "Tindak Lanjut", url: "/tindak-lanjut", icon: FileCheck2 },
   { title: "Verifikasi", url: "#", icon: BadgeCheck, badge: "231" },
   { title: "Laporan", url: "#", icon: BarChart3 },

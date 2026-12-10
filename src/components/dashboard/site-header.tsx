@@ -22,7 +22,15 @@ import { clearToken } from "@/lib/auth"
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Rekapitulasi",
   "/profile": "Profil Saya",
+  "/lhp": "Daftar LHP",
   "/tindak-lanjut": "Tindak Lanjut",
+}
+
+function getPageTitle(pathname: string): string {
+  if (pathname.startsWith("/lhp/")) {
+    return "Detail LHP"
+  }
+  return PAGE_TITLES[pathname] ?? "Rekapitulasi"
 }
 
 export function SiteHeader() {
@@ -74,7 +82,7 @@ export function SiteHeader() {
             <BreadcrumbSeparator className="text-[#9aa8b4]" />
             <BreadcrumbItem>
               <BreadcrumbPage className="text-[12.5px] font-medium text-[#112438]">
-                {PAGE_TITLES[pathname] ?? "Rekapitulasi"}
+                {getPageTitle(pathname)}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
