@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react"
 
 import { cn } from "cn"
@@ -10,11 +10,13 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { login } from "@/lib/api"
+import { getCaptcha, login, type CaptchaChallenge } from "@/lib/api"
 import { getLoginErrorMessage, setToken } from "@/lib/auth"
 
 const FIELD =
   "h-[42px] rounded-[8px] border-[#d3dce4] bg-white pl-10 text-[14px] text-[#112438] shadow-xs focus-visible:border-[#4c79ad] focus-visible:ring-2 focus-visible:ring-[#4c79ad]/30"
+const CAPTCHA_FIELD =
+  "h-[42px] rounded-[8px] border-[#d3dce4] bg-white px-3 text-[14px] text-[#112438] shadow-xs focus-visible:border-[#4c79ad] focus-visible:ring-2 focus-visible:ring-[#4c79ad]/30"
 const LABEL = "text-[14px] font-semibold text-[#112438]"
 
 export function LoginForm({
@@ -25,22 +27,59 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null)
+  const [captchaError, setCaptchaError] = useState<string | null>(null)
+  const [captchaLoading, setCaptchaLoading] = useState(true)
+
+  const loadCaptcha = useCallback(
+    () =>
+      getCaptcha()
+        .then((data) => {
+          setCaptcha(data)
+          setCaptchaError(null)
+        })
+        .catch(() => {
+          setCaptcha(null)
+          setCaptchaError("Captcha gagal dimuat. Coba lagi.")
+        })
+        .finally(() => setCaptchaLoading(false)),
+    [],
+  )
+
+  useEffect(() => {
+    void loadCaptcha()
+  }, [loadCaptcha])
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+
+    if (!captcha) {
+      setError("Captcha belum tersedia. Muat ulang captcha.")
+      return
+    }
+
     setLoading(true)
 
     const formData = new FormData(event.currentTarget)
     const loginValue = String(formData.get("login") ?? "").trim()
     const password = String(formData.get("password") ?? "")
+    const captchaAnswer = String(formData.get("captcha") ?? "").trim()
+    const remember = formData.get("remember") === "on"
 
     try {
-      const { token } = await login({ login: loginValue, password })
-      setToken(token)
+      const { token } = await login({
+        login: loginValue,
+        password,
+        captcha_key: captcha.key,
+        captcha: captchaAnswer,
+      })
+      setToken(token, remember)
       router.push("/dashboard")
     } catch (err) {
       setError(getLoginErrorMessage(err))
+      setCaptchaLoading(true)
+      void loadCaptcha()
     } finally {
       setLoading(false)
     }
@@ -170,6 +209,57 @@ export function LoginForm({
                 </button>
               </div>
             </div>
+
+            <div className="mt-4 flex flex-col gap-2">
+              <Label htmlFor="captcha" className={LABEL}>
+                Captcha
+              </Label>
+              <div className="flex items-center gap-3">
+                {captcha ? (
+                  <Image
+                    src={captcha.img}
+                    alt="Gambar captcha"
+                    width={345}
+                    height={65}
+                    unoptimized
+                    className="h-[42px] w-auto rounded-[6px] border border-[#d3dce4] bg-white"
+                  />
+                ) : (
+                  <span className="flex h-[42px] items-center text-[13px] text-[#4a5a67]">
+                    {captchaLoading ? "Memuat captcha…" : "Captcha gagal dimuat"}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCaptchaLoading(true)
+                    setCaptchaError(null)
+                    void loadCaptcha()
+                  }}
+                  disabled={captchaLoading}
+                  className="shrink-0 text-[13px] font-semibold text-[#114898] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Muat ulang
+                </button>
+              </div>
+              <Input
+                key={captcha?.key}
+                id="captcha"
+                name="captcha"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                required
+                disabled={captchaLoading || !captcha}
+                className={CAPTCHA_FIELD}
+              />
+              {captchaError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {captchaError}
+                </p>
+              ) : null}
+            </div>
+
             <div className="mt-3 flex items-center gap-2.5">
               <input
                 id="remember"
@@ -193,7 +283,7 @@ export function LoginForm({
 
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || !captcha}
               className="mt-5 h-[42px] w-full cursor-pointer rounded-[8px] border-0 bg-linear-to-r from-[#114898] via-[#106cb2] to-[#0aa6cf] text-[15px] font-semibold text-white shadow-[0_4px_12px_rgba(14,116,178,0.32)] transition hover:brightness-105"
             >
               {loading ? (

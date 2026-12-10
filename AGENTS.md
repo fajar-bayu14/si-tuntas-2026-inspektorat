@@ -199,6 +199,16 @@ SI-Tuntas adalah aplikasi web frontend (Next.js) untuk pengelolaan tindak lanjut
 - Tema warna dari desain referensi: primary navy #0b3d66 (oklch 0.3517 0.0874 248.73), aksen gold #c9a227.
 - Ikon hanya bila fungsional; jangan dekoratif.
 
+## Animasi & Gerak (WAJIB)
+
+Setiap halaman baru harus memakai tiga pustaka gerak yang sudah terpasang, bukan efek ad-hoc:
+
+- Lenis — smooth scroll. Aktif untuk semua halaman lewat `<SmoothScroll />` di src/app/dashboard/layout.tsx; halaman baru cukup berada di bawah layout dashboard. Layout baru (di luar dashboard) wajib menambahkan `import "lenis/dist/lenis.css"` + `<SmoothScroll />`.
+- Motion (motion/react) — perpindahan/entrance komponen. Bungkus section atau blok konten dengan `<Reveal>` dari src/components/dashboard/reveal.tsx; pakai `delay` untuk stagger.
+- GSAP — animasi data/visual (chart, angka, elemen yang butuh timeline). Ikuti pola src/components/dashboard/tren-chart.tsx: `useRef`, `useEffect`, IntersectionObserver, dan `gsap.killTweensOf` di cleanup.
+
+Semua animasi wajib menjaga `prefers-reduced-motion` (Reveal sudah otomatis; GSAP cek `matchMedia` sebelum jalan).
+
 ## Testing
 
 - Test dengan Vitest (npm test).

@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Settings,
+  UserRound,
 } from "lucide-react"
 
 import {
@@ -32,12 +33,13 @@ const mainNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Temuan", url: "#", icon: ClipboardList },
   { title: "Rekomendasi", url: "#", icon: ListChecks },
-  { title: "Tindak Lanjut", url: "#", icon: FileCheck2 },
+  { title: "Tindak Lanjut", url: "/tindak-lanjut", icon: FileCheck2 },
   { title: "Verifikasi", url: "#", icon: BadgeCheck, badge: "231" },
   { title: "Laporan", url: "#", icon: BarChart3 },
 ]
 
 const adminNav = [
+  { title: "Profil Saya", url: "/profile", icon: UserRound },
   { title: "Pengaturan", url: "#", icon: Settings },
 ]
 
@@ -90,8 +92,9 @@ export function AppSidebar() {
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     isActive={
-                      item.url === "/dashboard" &&
-                      pathname.startsWith("/dashboard")
+                      item.url === "/dashboard"
+                        ? pathname === "/dashboard"
+                        : pathname.startsWith(item.url)
                     }
                     tooltip={item.title}
                     render={<Link href={item.url} />}
@@ -120,6 +123,7 @@ export function AppSidebar() {
               {adminNav.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
+                    isActive={pathname.startsWith(item.url)}
                     tooltip={item.title}
                     render={<Link href={item.url} />}
                     className={MENU_BUTTON}

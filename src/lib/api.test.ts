@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, NetworkError, login } from "./api"
-import { getLoginErrorMessage } from "./auth"
+import { ApiError, NetworkError, getCaptcha, login, logout, me } from "./api"
+import { getLoginErrorMessage, TOKEN_KEY } from "./auth"
 
 describe("login request error handling", () => {
   afterEach(() => {
@@ -18,7 +18,7 @@ describe("login request error handling", () => {
       ),
     )
 
-    await expect(login({ login: "user", password: "wrong" })).rejects.toMatchObject({
+    await expect(login({ login: "user", password: "wrong", captcha_key: "key", captcha: "wrong" })).rejects.toMatchObject({
       name: "ApiError",
       status: 401,
     })
@@ -32,7 +32,7 @@ describe("login request error handling", () => {
       ),
     )
 
-    await expect(login({ login: "user", password: "wrong" })).rejects.toMatchObject({
+    await expect(login({ login: "user", password: "wrong", captcha_key: "key", captcha: "wrong" })).rejects.toMatchObject({
       name: "ApiError",
       status: 403,
     })
@@ -41,9 +41,144 @@ describe("login request error handling", () => {
   it("throws NetworkError when fetch fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")))
 
-    await expect(login({ login: "user", password: "wrong" })).rejects.toBeInstanceOf(
+    await expect(login({ login: "user", password: "wrong", captcha_key: "key", captcha: "wrong" })).rejects.toBeInstanceOf(
       NetworkError,
     )
+  })
+})
+
+describe("me request", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("sends the bearer token and unwraps the user", async () => {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ user: { id: "u1", nama_lengkap: "Nama Pengguna" } }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const user = await me()
+
+    expect(user.id).toBe("u1")
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "Bearer token-123",
+    )
+  })
+
+  it("omits the authorization header when there is no token", async () => {
+    vi.stubGlobal("window", {
+      localStorage: { getItem: () => null },
+    })
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ user: { id: "u1" } }), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await me()
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
+  })
+})
+
+describe("logout request", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("posts to /logout with the bearer token", async () => {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: "Berhasil logout." }), {
+        status: 200,
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await logout()
+
+    const [url, init] = fetchMock.mock.calls[0]
+    const requestInit = init as RequestInit
+    expect(String(url)).toContain("/logout")
+    expect(requestInit.method).toBe("POST")
+    expect(
+      (requestInit.headers as Record<string, string>).Authorization,
+    ).toBe("Bearer token-123")
+  })
+})
+
+describe("captcha request", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("returns the captcha key and image", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ key: "captcha-key", img: "data:image/jpeg;base64,abc" }),
+          { status: 200 },
+        ),
+      ),
+    )
+
+    await expect(getCaptcha()).resolves.toEqual({
+      key: "captcha-key",
+      img: "data:image/jpeg;base64,abc",
+    })
+  })
+
+  it("throws NetworkError when the captcha request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")))
+
+    await expect(getCaptcha()).rejects.toBeInstanceOf(NetworkError)
+  })
+})
+
+describe("login payload", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("sends credentials and captcha fields", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          token: "token-123",
+          user: { id: "u1", nama_lengkap: "Nama Pengguna" },
+        }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await login({
+      login: "user",
+      password: "secret",
+      captcha_key: "captcha-key",
+      captcha: "12",
+    })
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect(JSON.parse(String(init.body))).toEqual({
+      login: "user",
+      password: "secret",
+      captcha_key: "captcha-key",
+      captcha: "12",
+    })
   })
 })
 
@@ -54,6 +189,12 @@ describe("getLoginErrorMessage", () => {
 
   it("maps 403 to inactive/role message", () => {
     expect(getLoginErrorMessage(new ApiError(403, "x"))).toContain("nonaktif")
+  })
+
+  it("returns the backend message for captcha validation errors", () => {
+    expect(
+      getLoginErrorMessage(new ApiError(422, "Captcha salah atau sudah kedaluwarsa.")),
+    ).toContain("Captcha")
   })
 
   it("maps network error to connection message", () => {

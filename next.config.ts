@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Auth guard berjalan client-side (token di localStorage), jadi halaman
+    // terlindungi tidak pernah ter-render saat prerender. Validasi instant
+    // implisit hanya jadi noise; segmen boleh opt-in eksplisit via `instant`.
+    instantInsights: { validationLevel: "manual-warning" },
+  },
   turbopack: {
     rules: {
       "*.css": {

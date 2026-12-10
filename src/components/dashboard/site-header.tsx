@@ -1,5 +1,9 @@
+"use client"
+
 import Link from "next/link"
-import { CalendarDays } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
+import { useState } from "react"
+import { CalendarDays, LogOut } from "lucide-react"
 
 import {
   Breadcrumb,
@@ -9,10 +13,35 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { logout } from "@/lib/api"
+import { clearToken } from "@/lib/auth"
+
+const PAGE_TITLES: Record<string, string> = {
+  "/dashboard": "Rekapitulasi",
+  "/profile": "Profil Saya",
+  "/tindak-lanjut": "Tindak Lanjut",
+}
 
 export function SiteHeader() {
+  const pathname = usePathname()
+  const router = useRouter()
+  const [signingOut, setSigningOut] = useState(false)
+
+  async function handleLogout() {
+    setSigningOut(true)
+    try {
+      await logout()
+    } catch {
+      // Token bisa saja sudah kedaluwarsa; sesi lokal tetap dibersihkan.
+    } finally {
+      clearToken()
+      router.replace("/login")
+    }
+  }
+
   return (
     <header className="sticky top-3 z-20 mx-3 mt-3 flex h-14 items-center gap-3 overflow-hidden rounded-[22px] border border-white/70 bg-white/85 px-3 shadow-[0_10px_30px_rgba(7,35,70,0.10),0_1px_2px_rgba(7,35,70,0.06),inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(255,255,255,0.35)] ring-1 ring-[#0b3d66]/5 backdrop-blur-2xl backdrop-brightness-105 backdrop-saturate-150 supports-backdrop-filter:bg-white/55 md:mx-4 md:px-4">
       <span
@@ -45,7 +74,7 @@ export function SiteHeader() {
             <BreadcrumbSeparator className="text-[#9aa8b4]" />
             <BreadcrumbItem>
               <BreadcrumbPage className="text-[12.5px] font-medium text-[#112438]">
-                Rekapitulasi
+                {PAGE_TITLES[pathname] ?? "Rekapitulasi"}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
@@ -68,6 +97,21 @@ export function SiteHeader() {
               <span className="text-[11px] text-[#6b7a88]">Anev</span>
             </span>
           </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            disabled={signingOut}
+            aria-label="Keluar"
+            className="h-8 gap-1.5 px-2 text-[12px] font-medium text-[#5b6b7a] hover:bg-[#fceceb] hover:text-[#b3473d]"
+          >
+            <LogOut className="size-4" />
+            <span className="hidden sm:inline">
+              {signingOut ? "Keluar…" : "Keluar"}
+            </span>
+          </Button>
         </div>
       </div>
     </header>

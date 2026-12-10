@@ -20,7 +20,7 @@ Content-Type: application/json
 
 `Accept: application/json` wajib. Tanpa header itu, request tanpa token bisa diarahkan (302) ke halaman login HTML, bukan mengembalikan 401 JSON.
 
-Token Sanctum disimpan frontend di `localStorage` dengan key `si-tuntas.token`.
+Token Sanctum disimpan frontend di `localStorage` bila "Remember me" dicentang, atau di `sessionStorage` bila tidak. Key penyimpanannya `si-tuntas.token`.
 
 ### Peran yang boleh login
 
@@ -33,6 +33,7 @@ Token Sanctum disimpan frontend di `localStorage` dengan key `si-tuntas.token`.
 
 | Method | Path | Auth | Akses | Keterangan |
 | --- | --- | --- | --- | --- |
+| GET | `/captcha` | Tidak | Semua | Ambil captcha login |
 | POST | `/login` | Tidak | Semua | Login, dapat token |
 | POST | `/logout` | Ya | Semua | Hapus token aktif |
 | GET | `/me` | Ya | Semua | Profil user saat ini |
@@ -46,6 +47,23 @@ Token Sanctum disimpan frontend di `localStorage` dengan key `si-tuntas.token`.
 
 Semua path di atas relatif terhadap base URL, misalnya `http://localhost:8000/api/login`.
 
+## Ambil Captcha
+
+`GET /captcha`
+
+Endpoint publik untuk mengambil captcha login. Tidak butuh token.
+
+Response `200`:
+
+```json
+{
+  "key": "$2y$12$...",
+  "img": "data:image/jpeg;base64,..."
+}
+```
+
+Tampilkan `img` sebagai gambar, lalu kirim `key` bersama jawaban yang terlihat pada gambar saat login. Captcha hanya dapat dipakai satu kali dan kedaluwarsa setelah 120 detik. Ambil captcha baru setelah setiap login gagal.
+
 ## 1. Login
 
 `POST /login`
@@ -55,11 +73,13 @@ Body:
 ```json
 {
   "login": "email-atau-username-atau-nip",
-  "password": "kata-sandi"
+  "password": "kata-sandi",
+  "captcha_key": "key-dari-GET-/captcha",
+  "captcha": "jawaban-captcha"
 }
 ```
 
-Field `login` menerima email, username, atau NIP.
+Field `login` menerima email, username, atau NIP. `captcha_key` dan `captcha` wajib diambil dari endpoint captcha.
 
 Response `200`:
 
@@ -81,7 +101,7 @@ Error:
 
 - `401` `{"message": "Kredensial tidak valid."}`
 - `403` akun nonaktif atau peran tidak diizinkan
-- `422` validasi gagal (`login`/`password` wajib)
+- `422` validasi gagal (kredensial atau captcha wajib), captcha salah, kedaluwarsa, atau sudah dipakai
 
 ## 2. Profil Saat Ini
 
@@ -292,10 +312,16 @@ Error: `403` atau `409`.
 ```bash
 BASE=http://localhost:8000/api
 
+# 1. Ambil captcha
+CAPTCHA=$(curl -s "$BASE/captcha" -H 'Accept: application/json')
+CAPTCHA_KEY=$(printf '%s' "$CAPTCHA" | jq -r '.key')
+# Tampilkan gambar: printf '%s' "$CAPTCHA" | jq -r '.img' > captcha.txt
+
+# 2. Login dengan jawaban yang terlihat pada gambar
 TOKEN=$(curl -s -X POST "$BASE/login" \
   -H 'Accept: application/json' \
   -H 'Content-Type: application/json' \
-  -d '{"login":"auditee@example.com","password":"rahasia"}' \
+  -d "{\"login\":\"auditee@example.com\",\"password\":\"rahasia\",\"captcha_key\":\"$CAPTCHA_KEY\",\"captcha\":\"jawaban-captcha\"}" \
   | jq -r '.token')
 
 # Profil
@@ -318,9 +344,10 @@ curl -s -X POST "$BASE/tindak-lanjut/<id>/verifikasi" \
 
 ## Catatan untuk Agent
 
-- Dashboard SI-Tuntas saat ini masih memakai data statis. Untuk data nyata, ambil dari endpoint di atas, jangan mengarang angka.
-- Di kode frontend, jangan menulis `fetch` mentah di komponen. Semua akses API lewat `src/lib/api.ts`. Saat ini modul itu baru berisi `login()` dan belum mengirim header `Authorization`; tambahkan di sana bila membuat fitur baru.
+- Jangan mengarang data. Ambil dari endpoint di atas.
+- Di kode frontend, jangan menulis `fetch` mentah di komponen. Semua akses API lewat `src/lib/api.ts`; `request()` sudah mengirim `Authorization: Bearer` bila token tersedia.
+- Captcha login bersifat sekali pakai. Ambil `GET /captcha` baru setelah setiap login gagal.
 - Selalu kirim `Accept: application/json`.
 - `422` = validasi, `401` = belum/tidak terautentikasi, `403` = peran atau kepemilikan data, `404` = data tidak ada, `409` = konflik status/bisnis.
 - Backend dan SI-Tuntas memakai satu database yang sama, tetapi SI-Tuntas tetap harus lewat API, bukan koneksi database langsung.
-- Sumber kontrak: `routes/api.php`, `app/Http/Controllers/Api/ApiAuthController.php`, `app/Http/Controllers/Api/TindakLanjutController.php` di project e-audit-2026.
+- Sumber kontrak: `routes/api.php`, `app/Http/Controllers/Api/ApiAuthController.php`, `app/Http/Controllers/Api/CaptchaController.php`, `app/Http/Controllers/Api/TindakLanjutController.php` di project e-audit-2026.

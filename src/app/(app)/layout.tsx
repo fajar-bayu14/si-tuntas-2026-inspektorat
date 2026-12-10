@@ -14,6 +14,10 @@ export const metadata: Metadata = {
     "Rekapitulasi tindak lanjut hasil pemeriksaan Inspektorat Daerah Kabupaten Purworejo.",
 }
 
+// Segment ini digerbangi AuthGuard client-side (token di localStorage), jadi
+// navigasi bisa tertahan sampai cek sesi selesai — bukan kandidat instant.
+export const instant = false
+
 export default function DashboardLayout({
   children,
 }: {
