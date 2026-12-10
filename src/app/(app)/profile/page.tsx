@@ -12,21 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError, me, type User } from "@/lib/api"
 import { getLoginErrorMessage } from "@/lib/auth"
-
-const ROLE_LABELS: Record<string, string> = {
-  Auditee: "Objek Pemeriksaan",
-  Anev: "Anev",
-  "Super Admin": "Super Admin",
-  Administrator: "Administrator",
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) {
-    return "?"
-  }
-  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase()
-}
+import { ROLE_LABELS, getInitials } from "@/lib/utils"
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (

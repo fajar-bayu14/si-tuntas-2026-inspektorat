@@ -111,6 +111,34 @@ export interface PelaporanLhpDetailResponse {
   temuan: TemuanLhp[]
 }
 
+export interface RekomendasiTindakLanjut {
+  id: string
+  status: TindakLanjutStatus
+  alasan_penolakan: string | null
+}
+
+export interface Rekomendasi {
+  id: string
+  uraian_rekomendasi: string
+  temuan: {
+    id: string
+    judul_temuan: string
+    uraian: string
+  }
+  pelaporan: {
+    id: string
+    nomor_lhp: string
+    tanggal_lhp: string
+    judul_penugasan: string
+  }
+  tindak_lanjut: RekomendasiTindakLanjut | null
+}
+
+export interface TindakLanjutInput {
+  uraian: string
+  tenggat?: string
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -220,5 +248,71 @@ export async function getPelaporanLhpDetail(
 ): Promise<PelaporanLhpDetailResponse> {
   return request<PelaporanLhpDetailResponse>(
     `/pelaporan-penugasan/${encodeURIComponent(id)}`,
+  )
+}
+
+export async function getRekomendasiList(
+  params: { page?: number; per_page?: number } = {},
+): Promise<Paginated<Rekomendasi>> {
+  const query = new URLSearchParams()
+  if (params.page) query.set("page", String(params.page))
+  if (params.per_page) query.set("per_page", String(params.per_page))
+
+  const suffix = query.toString()
+  return request<Paginated<Rekomendasi>>(
+    `/rekomendasi${suffix ? `?${suffix}` : ""}`,
+  )
+}
+
+const REKOMENDASI_PER_PAGE = 50
+
+export async function getAllRekomendasi(): Promise<Rekomendasi[]> {
+  const first = await getRekomendasiList({ page: 1, per_page: REKOMENDASI_PER_PAGE })
+  const items = [...first.data]
+
+  for (let page = 2; page <= first.last_page; page++) {
+    const next = await getRekomendasiList({
+      page,
+      per_page: REKOMENDASI_PER_PAGE,
+    })
+    items.push(...next.data)
+  }
+
+  return items
+}
+
+export async function getTindakLanjutDetail(id: string): Promise<TindakLanjut> {
+  const data = await request<{ data: TindakLanjut }>(
+    `/tindak-lanjut/${encodeURIComponent(id)}`,
+  )
+  return data.data
+}
+
+export async function createTindakLanjut(
+  input: TindakLanjutInput & { rekomendasi_id: string },
+): Promise<void> {
+  await request<unknown>("/tindak-lanjut", { method: "POST", body: input })
+}
+
+export async function updateTindakLanjut(
+  id: string,
+  input: TindakLanjutInput,
+): Promise<void> {
+  await request<unknown>(`/tindak-lanjut/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: input,
+  })
+}
+
+export async function deleteTindakLanjut(id: string): Promise<void> {
+  await request<null>(`/tindak-lanjut/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  })
+}
+
+export async function kirimUlangTindakLanjut(id: string): Promise<void> {
+  await request<unknown>(
+    `/tindak-lanjut/${encodeURIComponent(id)}/kirim-ulang`,
+    { method: "POST" },
   )
 }

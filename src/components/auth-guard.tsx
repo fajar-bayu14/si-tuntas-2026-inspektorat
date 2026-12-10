@@ -10,8 +10,15 @@ const subscribe = () => () => {}
 export function AuthGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const token = useSyncExternalStore(subscribe, getToken, () => null)
-  const redirect = getAuthRedirect(pathname, token)
+  // `undefined` berarti snapshot server belum tahu token; jangan redirect
+  // sebelum hidrasi selesai agar deep link tidak terlempar ke /login.
+  const token = useSyncExternalStore<string | null | undefined>(
+    subscribe,
+    getToken,
+    () => undefined,
+  )
+  const redirect =
+    token === undefined ? null : getAuthRedirect(pathname, token)
 
   useEffect(() => {
     if (redirect) {

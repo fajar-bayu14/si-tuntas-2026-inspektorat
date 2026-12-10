@@ -16,13 +16,17 @@ import {
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useUser } from "@/components/user-provider"
 import { logout } from "@/lib/api"
 import { clearToken } from "@/lib/auth"
+import { getInitials, getRoleLabel } from "@/lib/utils"
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Rekapitulasi",
   "/profile": "Profil Saya",
   "/lhp": "Daftar LHP",
+  "/rekomendasi": "Rekomendasi",
   "/tindak-lanjut": "Tindak Lanjut",
 }
 
@@ -36,6 +40,7 @@ function getPageTitle(pathname: string): string {
 export function SiteHeader() {
   const pathname = usePathname()
   const router = useRouter()
+  const { user, loading } = useUser()
   const [signingOut, setSigningOut] = useState(false)
 
   async function handleLogout() {
@@ -95,15 +100,23 @@ export function SiteHeader() {
           </span>
 
           <div className="flex items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-full bg-[#0b3d66] text-[11px] font-bold text-white ring-2 ring-white/80">
-              AD
-            </span>
-            <span className="hidden leading-tight lg:grid">
-              <span className="text-[12.5px] font-semibold text-[#112438]">
-                Administrator
+            {loading ? (
+              <Skeleton className="size-8 rounded-full" />
+            ) : (
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#0b3d66] text-[11px] font-bold text-white ring-2 ring-white/80">
+                {user ? getInitials(user.nama_lengkap) : "?"}
               </span>
-              <span className="text-[11px] text-[#6b7a88]">Anev</span>
-            </span>
+            )}
+            {!loading && user ? (
+              <span className="hidden leading-tight lg:grid">
+                <span className="text-[12.5px] font-semibold text-[#112438]">
+                  {user.nama_lengkap}
+                </span>
+                <span className="text-[11px] text-[#6b7a88]">
+                  {getRoleLabel(user.roles)}
+                </span>
+              </span>
+            ) : null}
           </div>
 
           <Button

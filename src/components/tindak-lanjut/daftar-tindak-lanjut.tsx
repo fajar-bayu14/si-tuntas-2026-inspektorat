@@ -6,6 +6,10 @@ import gsap from "gsap"
 import { Inbox } from "lucide-react"
 
 import { Reveal } from "@/components/dashboard/reveal"
+import {
+  FormTindakLanjut,
+  type TindakLanjutFormMode,
+} from "@/components/rekomendasi/form-tindak-lanjut"
 import { TindakLanjutStatusBadge } from "@/components/tindak-lanjut/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,12 +30,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useUser } from "@/components/user-provider"
 import {
   ApiError,
   getTindakLanjutList,
   type TindakLanjut,
+  type TindakLanjutStatus,
 } from "@/lib/api"
 import { getLoginErrorMessage } from "@/lib/auth"
+import { hasAdminRole } from "@/lib/utils"
+
+interface FormState {
+  mode: TindakLanjutFormMode
+  tindakLanjutId: string
+  status: TindakLanjutStatus
+  startAtDelete?: boolean
+}
 
 function formatDate(value: string | null): string {
   if (!value) {
@@ -45,8 +59,13 @@ function formatDate(value: string | null): string {
 }
 
 export function DaftarTindakLanjut() {
+  const { user } = useUser()
+  const isAuditee =
+    !!user && user.roles.includes("Auditee") && !hasAdminRole(user.roles)
   const [items, setItems] = useState<TindakLanjut[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [form, setForm] = useState<FormState | null>(null)
   const tableRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -71,7 +90,7 @@ export function DaftarTindakLanjut() {
     return () => {
       active = false
     }
-  }, [])
+  }, [refreshKey])
 
   useEffect(() => {
     const container = tableRef.current
@@ -195,8 +214,11 @@ export function DaftarTindakLanjut() {
                       <TableHead className="hidden h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase sm:table-cell">
                         Tenggat
                       </TableHead>
-                      <TableHead className="hidden h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase last:pr-5 xl:table-cell">
+                      <TableHead className="hidden h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase xl:table-cell">
                         Dibuat
+                      </TableHead>
+                      <TableHead className="h-11 px-4 text-right text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase last:pr-5">
+                        Aksi
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -227,8 +249,77 @@ export function DaftarTindakLanjut() {
                         <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#4a5a67] sm:table-cell">
                           {formatDate(item.tenggat)}
                         </TableCell>
-                        <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#6b7a88] last:pr-5 xl:table-cell">
+                        <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#6b7a88] xl:table-cell">
                           {formatDate(item.created_at)}
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5 text-right last:pr-5">
+                          {isAuditee ? (
+                            <div className="flex items-center justify-end gap-1.5">
+                              {item.status === "DIKIRIM" ||
+                              item.status === "DITOLAK" ? (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() =>
+                                      setForm({
+                                        mode: "ubah",
+                                        tindakLanjutId: item.id,
+                                        status: item.status,
+                                      })
+                                    }
+                                    className="border-[#d3dce4] text-[11.5px] text-[#114898]"
+                                  >
+                                    Ubah
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() =>
+                                      setForm({
+                                        mode: "ubah",
+                                        tindakLanjutId: item.id,
+                                        status: item.status,
+                                        startAtDelete: true,
+                                      })
+                                    }
+                                    className="border-[#d3dce4] text-[11.5px] text-[#b3473d]"
+                                  >
+                                    Hapus
+                                  </Button>
+                                </>
+                              ) : null}
+                              {item.status === "DITOLAK" ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() =>
+                                    setForm({
+                                      mode: "kirim-ulang",
+                                      tindakLanjutId: item.id,
+                                      status: item.status,
+                                    })
+                                  }
+                                  className="border-[#d3dce4] text-[11.5px] text-[#a27b16]"
+                                >
+                                  Kirim Ulang
+                                </Button>
+                              ) : null}
+                              {item.status !== "DIKIRIM" &&
+                              item.status !== "DITOLAK" ? (
+                                <span className="text-[12px] text-[#8a98a5]">
+                                  —
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span className="text-[12px] text-[#8a98a5]">
+                              —
+                            </span>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -239,6 +330,24 @@ export function DaftarTindakLanjut() {
           </CardContent>
         </Card>
       </Reveal>
+
+      <FormTindakLanjut
+        key={form ? `${form.mode}-${form.tindakLanjutId}` : "closed"}
+        open={form !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setForm(null)
+          }
+        }}
+        mode={form?.mode ?? "ubah"}
+        tindakLanjutId={form?.tindakLanjutId}
+        status={form?.status}
+        startAtDelete={form?.startAtDelete}
+        onSaved={() => {
+          setError(null)
+          setRefreshKey((key) => key + 1)
+        }}
+      />
     </div>
   )
 }

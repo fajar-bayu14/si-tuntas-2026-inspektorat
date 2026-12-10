@@ -3,12 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   ApiError,
   NetworkError,
+  createTindakLanjut,
+  deleteTindakLanjut,
+  getAllRekomendasi,
   getCaptcha,
   getPelaporanLhpDetail,
   getPelaporanLhpList,
+  getRekomendasiList,
+  getTindakLanjutDetail,
+  kirimUlangTindakLanjut,
   login,
   logout,
   me,
+  updateTindakLanjut,
 } from "./api"
 import { getLoginErrorMessage, TOKEN_KEY } from "./auth"
 
@@ -247,6 +254,167 @@ describe("login payload", () => {
       captcha_key: "captcha-key",
       captcha: "12",
     })
+  })
+})
+
+describe("rekomendasi requests", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubToken() {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+  }
+
+  it("sends pagination as query params", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ current_page: 1, data: [], last_page: 1, total: 0 }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await getRekomendasiList({ page: 2, per_page: 10 })
+
+    const [url] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/rekomendasi?")
+    expect(String(url)).toContain("page=2")
+    expect(String(url)).toContain("per_page=10")
+  })
+
+  it("loads every page and merges the items", async () => {
+    stubToken()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            current_page: 1,
+            data: [{ id: "r1" }],
+            last_page: 2,
+            total: 2,
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            current_page: 2,
+            data: [{ id: "r2" }],
+            last_page: 2,
+            total: 2,
+          }),
+          { status: 200 },
+        ),
+      )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const items = await getAllRekomendasi()
+
+    expect(items.map((item) => item.id)).toEqual(["r1", "r2"])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0][0])).toContain("per_page=50")
+    expect(String(fetchMock.mock.calls[1][0])).toContain("page=2")
+  })
+})
+
+describe("tindak lanjut write requests", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubToken() {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+  }
+
+  it("fetches a detail by encoded id", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const detail = await getTindakLanjutDetail("tl/1")
+
+    expect(detail.id).toBe("tl-1")
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/tindak-lanjut/tl%2F1")
+  })
+
+  it("creates a tindak lanjut with a POST body", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 201 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await createTindakLanjut({
+      rekomendasi_id: "r1",
+      uraian: "Uraian",
+      tenggat: "2026-12-31",
+    })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    const requestInit = init as RequestInit
+    expect(String(url)).toContain("/tindak-lanjut")
+    expect(requestInit.method).toBe("POST")
+    expect(JSON.parse(String(requestInit.body))).toEqual({
+      rekomendasi_id: "r1",
+      uraian: "Uraian",
+      tenggat: "2026-12-31",
+    })
+  })
+
+  it("updates a tindak lanjut with a PUT body", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await updateTindakLanjut("tl-1", { uraian: "Baru" })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    const requestInit = init as RequestInit
+    expect(String(url)).toContain("/tindak-lanjut/tl-1")
+    expect(requestInit.method).toBe("PUT")
+    expect(JSON.parse(String(requestInit.body))).toEqual({ uraian: "Baru" })
+  })
+
+  it("resolves on a 204 delete response", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(null, { status: 204 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(deleteTindakLanjut("tl-1")).resolves.toBeUndefined()
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/tindak-lanjut/tl-1")
+    expect((init as RequestInit).method).toBe("DELETE")
+  })
+
+  it("posts to the kirim-ulang endpoint", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await kirimUlangTindakLanjut("tl-1")
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/tindak-lanjut/tl-1/kirim-ulang")
+    expect((init as RequestInit).method).toBe("POST")
   })
 })
 
