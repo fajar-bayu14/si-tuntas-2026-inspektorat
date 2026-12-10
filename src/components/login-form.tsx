@@ -59,8 +59,8 @@ export function LoginForm({
           <Image
             src="/images/logo-purworejo.png"
             alt="Lambang Kabupaten Purworejo"
-            width={61}
-            height={73}
+            width={183}
+            height={227}
             priority
             className="h-[73px] w-[61px] shrink-0 object-contain"
           />
@@ -76,62 +76,38 @@ export function LoginForm({
 
         <div className="my-4 flex justify-center lg:my-0 lg:justify-start lg:pl-[22px]">
           <Image
-            src="/images/login-illustration.png"
+            src="/images/login-illustration.svg"
             alt="Ilustrasi Pengelolaan Tindak Lanjut Pemeriksaan"
             width={452}
-            height={330}
+            height={368}
+            unoptimized
             priority
             className="h-auto w-full max-w-[452px] object-contain"
           />
         </div>
 
         <div className="flex flex-col">
-          <h2 className="w-fit bg-linear-to-r from-[#1e4682] via-[#1869a4] via-55% to-[#df9e24] bg-clip-text text-[49px] leading-none font-extrabold tracking-[-0.02em] text-transparent">
-            SI-Tuntas
-          </h2>
-          <p className="mt-2.5 text-[18.5px] leading-snug font-normal tracking-[-0.01em] text-[#1a222d]">
+          <h2 className="mt-2.5 max-w-[26ch] text-[18.5px] leading-snug font-semibold tracking-[-0.01em] text-balance text-[#111827]">
             Sistem Informasi Tindak Lanjut Hasil Pemeriksaan
-          </p>
-
-          <h3 className="mt-6 text-[20px] leading-snug font-bold text-[#111827]">
-            Tindak Lanjut yang Tuntas
-          </h3>
-          <p className="mt-1 text-[15.5px] leading-snug font-normal text-[#2c3744]">
+          </h2>
+          <p className="mt-2 text-[15.5px] leading-relaxed text-pretty text-[#2c3744]">
             Setiap rekomendasi ditindaklanjuti, diverifikasi, dan dituntaskan.
           </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-[14px]">
-            {FEATURES.map((item) => (
-              <div
-                key={item.label}
-                className="flex h-[42px] items-center gap-2.5 rounded-[12px] border border-[#e3eaf0] bg-white px-4 shadow-[0_3px_8px_rgba(15,23,42,0.07)]"
-              >
-                <span
-                  className={cn(
-                    "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-white",
-                    item.color
-                  )}
-                >
-                  <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
-                </span>
-                <span className="text-[15.5px] font-bold text-[#111827]">
-                  {item.label}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
       {/* Right panel: Building Background & Frosted Glass Login Card */}
       <section
         className="relative flex min-h-[600px] items-center justify-center bg-cover bg-center bg-no-repeat p-6 sm:p-10"
-        style={{ backgroundImage: "url('/images/login-bg-right.png')" }}
+        style={{
+          backgroundImage:
+            "linear-gradient(150deg, rgba(24,81,162,0.92) 0%, rgba(52,169,189,0.65) 55%, rgba(211,167,59,0.55) 100%), url('/images/login-bg-right.jpg')",
+        }}
       >
         <div className="w-full max-w-[447px] rounded-[20px] border border-white/70 bg-[#eef7fc]/88 px-[33px] pt-[36px] pb-[34px] shadow-[0_20px_50px_rgba(7,35,70,0.22)] backdrop-blur-md lg:-translate-x-[14px] lg:translate-y-[26px]">
           <div className="text-center">
             <h1 className="text-[25px] leading-tight font-bold tracking-[-0.015em] text-[#112438]">
-              Selamat Datang di SI-Tuntas
+              Selamat Datang di Si-Tuntas
             </h1>
             <p className="mt-2 text-[13.5px] font-normal text-[#4a5a67]">
               Masuk untuk mengelola tindak lanjut hasil pemeriksaan.
@@ -202,17 +178,6 @@ export function LoginForm({
                 </button>
               </div>
             </div>
-
-            <div className="mt-2.5 flex justify-end">
-              <a
-                href="#lupa-password"
-                onClick={(e) => e.preventDefault()}
-                className="text-[12.5px] font-medium text-[#1b4b82] hover:underline"
-              >
-                Lupa Password?
-              </a>
-            </div>
-
             <div className="mt-3 flex items-center gap-2.5">
               <input
                 id="remember"
@@ -224,7 +189,7 @@ export function LoginForm({
                 htmlFor="remember"
                 className="cursor-pointer text-[13.5px] font-normal text-[#1e2d3d] select-none"
               >
-                Captcha or remember me
+                Remember me
               </label>
             </div>
 
