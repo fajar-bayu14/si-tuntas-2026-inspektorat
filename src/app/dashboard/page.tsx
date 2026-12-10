@@ -8,6 +8,8 @@ import {
 } from "lucide-react"
 
 import { RekapTable } from "@/components/dashboard/rekap-table"
+import { Reveal } from "@/components/dashboard/reveal"
+import { TrenChart } from "@/components/dashboard/tren-chart"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
@@ -62,15 +64,6 @@ const STAT_TONES = {
   red: { icon: "bg-[#fceceb] text-[#b3473d]", dot: "bg-[#b3473d]" },
 } as const
 
-const monthly = [
-  { month: "Jan", value: 148 },
-  { month: "Feb", value: 172 },
-  { month: "Mar", value: 195 },
-  { month: "Apr", value: 163 },
-  { month: "Mei", value: 210 },
-  { month: "Jun", value: 234 },
-]
-
 const distribution = [
   { label: "Diterima", value: 742, percent: 59.5, color: "bg-[#2f7a4a]" },
   {
@@ -88,200 +81,149 @@ const distribution = [
   },
 ]
 
-const maxMonthly = Math.max(...monthly.map((item) => item.value))
-
 export default function DashboardPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-5 md:px-6 lg:px-8 lg:py-7">
-      <section className="relative overflow-hidden rounded-2xl bg-linear-to-r from-[#0b3d66] via-[#114898] to-[#106cb2] p-6 text-white shadow-[0_14px_34px_rgba(7,35,70,0.18)] sm:p-7">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full border border-white/10 bg-white/5"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 right-24 size-48 rounded-full border border-white/10"
-        />
+      <Reveal>
+        <section className="relative overflow-hidden rounded-2xl bg-linear-to-r from-[#0b3d66] via-[#114898] to-[#106cb2] p-6 text-white shadow-[0_14px_34px_rgba(7,35,70,0.18)] sm:p-7">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full border border-white/10 bg-white/5"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 right-24 size-48 rounded-full border border-white/10"
+          />
 
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#f0d67a] uppercase">
-              Dashboard Admin
-            </p>
-            <h1 className="mt-2 text-[26px] font-bold tracking-[-0.02em] sm:text-[30px]">
-              Rekapitulasi Tindak Lanjut
-            </h1>
-            <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-[#cfe2f0]">
-              Ringkasan capaian tindak lanjut rekomendasi hasil pemeriksaan
-              Inspektorat Daerah Kabupaten Purworejo.
-            </p>
-          </div>
+          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.18em] text-[#f0d67a] uppercase">
+                Dashboard Admin
+              </p>
+              <h1 className="mt-2 text-[26px] font-bold tracking-[-0.02em] sm:text-[30px]">
+                Rekapitulasi Tindak Lanjut
+              </h1>
+              <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-[#cfe2f0]">
+                Ringkasan capaian tindak lanjut rekomendasi hasil pemeriksaan
+                Inspektorat Daerah Kabupaten Purworejo.
+              </p>
+            </div>
 
-          <div className="inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-lg border border-white/20 bg-white/10 px-3 text-[12.5px] font-medium text-white backdrop-blur sm:self-auto">
-            <CalendarDays className="size-4 text-[#f0d67a]" />
-            Tahun Anggaran 2026
+            <div className="inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-lg border border-white/20 bg-white/10 px-3 text-[12.5px] font-medium text-white backdrop-blur sm:self-auto">
+              <CalendarDays className="size-4 text-[#f0d67a]" />
+              Tahun Anggaran 2026
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </Reveal>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
+        {stats.map((stat, index) => {
           const tone = STAT_TONES[stat.tone]
 
           return (
-            <Card
+            <Reveal
               key={stat.label}
-              className="gap-0 rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec] shadow-[0_1px_2px_rgba(16,42,67,0.04)]"
+              delay={index * 0.06}
+              className="h-full"
             >
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[12.5px] font-medium text-[#5b6b7a]">
-                      {stat.label}
-                    </p>
-                    <p className="mt-2 text-[30px] font-bold tracking-[-0.02em] text-[#112438]">
-                      {stat.value}
-                    </p>
+              <Card className="h-full gap-0 rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec] shadow-[0_1px_2px_rgba(16,42,67,0.04)] motion-safe:transition-[transform,box-shadow] motion-safe:duration-300 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[0_10px_24px_rgba(7,35,70,0.08)]">
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[12.5px] font-medium text-[#5b6b7a]">
+                        {stat.label}
+                      </p>
+                      <p className="mt-2 text-[30px] font-bold tracking-[-0.02em] text-[#112438]">
+                        {stat.value}
+                      </p>
+                    </div>
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tone.icon}`}
+                    >
+                      <stat.icon className="size-5" />
+                    </span>
                   </div>
-                  <span
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tone.icon}`}
-                  >
-                    <stat.icon className="size-5" />
-                  </span>
-                </div>
-                <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-[#6b7a88]">
-                  <span className={`size-1.5 rounded-full ${tone.dot}`} />
-                  {stat.note}
-                </p>
-              </CardContent>
-            </Card>
+                  <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-[#6b7a88]">
+                    <span className={`size-1.5 rounded-full ${tone.dot}`} />
+                    {stat.note}
+                  </p>
+                </CardContent>
+              </Card>
+            </Reveal>
           )
         })}
       </section>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
-        <Card className="gap-0 rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec] shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
-          <CardHeader className="px-5 pt-5 pb-0">
-            <CardTitle className="text-[15px] font-semibold text-[#112438]">
-              Tren Tindak Lanjut
-            </CardTitle>
-            <CardDescription className="text-[12.5px] text-[#6b7a88]">
-              Jumlah tindak lanjut masuk dalam 6 bulan terakhir.
-            </CardDescription>
-            <CardAction>
-              <Badge
-                variant="outline"
-                className="border-[#d3dce4] bg-[#f6f9fb] text-[11px] font-medium text-[#114898]"
-              >
-                2026
-              </Badge>
-            </CardAction>
-          </CardHeader>
+        <Reveal className="h-full">
+          <TrenChart />
+        </Reveal>
 
-          <CardContent className="p-5">
-            <div className="flex h-[190px] items-end gap-3 border-b border-[#e3eaf0] pb-3 sm:gap-5">
-              {monthly.map((item, index) => {
-                const isLatest = index === monthly.length - 1
+        <Reveal delay={0.08} className="h-full">
+          <Card className="h-full gap-0 rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec] shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
+            <CardHeader className="px-5 pt-5 pb-0">
+              <CardTitle className="text-[15px] font-semibold text-[#112438]">
+                Distribusi Status
+              </CardTitle>
+              <CardDescription className="text-[12.5px] text-[#6b7a88]">
+                Komposisi status dari seluruh rekomendasi.
+              </CardDescription>
+              <CardAction>
+                <Badge
+                  variant="outline"
+                  className="border-[#d3dce4] bg-[#f6f9fb] text-[11px] font-medium text-[#4a5a67]"
+                >
+                  1.248
+                </Badge>
+              </CardAction>
+            </CardHeader>
 
-                return (
+            <CardContent className="p-5">
+              <div className="flex h-3 overflow-hidden rounded-full bg-[#eef2f5]">
+                {distribution.map((item) => (
                   <div
-                    key={item.month}
-                    className="flex h-full flex-1 flex-col items-center justify-end gap-2"
-                  >
-                    <span
-                      className={`text-[11px] font-semibold ${
-                        isLatest ? "text-[#a27b16]" : "text-[#5b6b7a]"
-                      }`}
-                    >
-                      {item.value}
-                    </span>
-                    <div className="flex w-full flex-1 items-end justify-center">
+                    key={item.label}
+                    className={item.color}
+                    style={{ width: `${item.percent}%` }}
+                  />
+                ))}
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {distribution.map((item) => (
+                  <div key={item.label}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2 text-[12.5px] text-[#4a5a67]">
+                        <span className={`size-2 rounded-full ${item.color}`} />
+                        {item.label}
+                      </span>
+                      <span className="flex items-baseline gap-2">
+                        <span className="text-[13px] font-semibold text-[#112438]">
+                          {item.value}
+                        </span>
+                        <span className="w-10 text-right text-[11px] text-[#8a98a5]">
+                          {item.percent.toString().replace(".", ",")}%
+                        </span>
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#eef2f5]">
                       <div
-                        className={`w-full max-w-[42px] rounded-t-[4px] ${
-                          isLatest ? "bg-[#c9a227]" : "bg-[#114898]"
-                        }`}
-                        style={{
-                          height: `${(item.value / maxMonthly) * 100}%`,
-                        }}
+                        className={`h-full rounded-full ${item.color}`}
+                        style={{ width: `${item.percent}%` }}
                       />
                     </div>
-                    <span className="text-[11px] font-medium text-[#6b7a88]">
-                      {item.month}
-                    </span>
                   </div>
-                )
-              })}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-[11.5px] text-[#6b7a88]">
-              <span>Rata-rata 187 tindak lanjut per bulan</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#2f7a4a]">
-                <span className="size-1.5 rounded-full bg-[#2f7a4a]" />
-                Tren naik 12,4%
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-0 rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec] shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
-          <CardHeader className="px-5 pt-5 pb-0">
-            <CardTitle className="text-[15px] font-semibold text-[#112438]">
-              Distribusi Status
-            </CardTitle>
-            <CardDescription className="text-[12.5px] text-[#6b7a88]">
-              Komposisi status dari seluruh rekomendasi.
-            </CardDescription>
-            <CardAction>
-              <Badge
-                variant="outline"
-                className="border-[#d3dce4] bg-[#f6f9fb] text-[11px] font-medium text-[#4a5a67]"
-              >
-                1.248
-              </Badge>
-            </CardAction>
-          </CardHeader>
-
-          <CardContent className="p-5">
-            <div className="flex h-3 overflow-hidden rounded-full bg-[#eef2f5]">
-              {distribution.map((item) => (
-                <div
-                  key={item.label}
-                  className={item.color}
-                  style={{ width: `${item.percent}%` }}
-                />
-              ))}
-            </div>
-
-            <div className="mt-5 space-y-4">
-              {distribution.map((item) => (
-                <div key={item.label}>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 text-[12.5px] text-[#4a5a67]">
-                      <span className={`size-2 rounded-full ${item.color}`} />
-                      {item.label}
-                    </span>
-                    <span className="flex items-baseline gap-2">
-                      <span className="text-[13px] font-semibold text-[#112438]">
-                        {item.value}
-                      </span>
-                      <span className="w-10 text-right text-[11px] text-[#8a98a5]">
-                        {item.percent.toString().replace(".", ",")}%
-                      </span>
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#eef2f5]">
-                    <div
-                      className={`h-full rounded-full ${item.color}`}
-                      style={{ width: `${item.percent}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </Reveal>
       </section>
 
-      <RekapTable />
+      <Reveal>
+        <RekapTable />
+      </Reveal>
     </div>
   )
 }

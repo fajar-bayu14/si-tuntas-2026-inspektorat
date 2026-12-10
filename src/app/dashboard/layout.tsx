@@ -1,8 +1,10 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
+import "lenis/dist/lenis.css"
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import { SiteHeader } from "@/components/dashboard/site-header"
+import { SmoothScroll } from "@/components/dashboard/smooth-scroll"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -19,6 +21,7 @@ export default function DashboardLayout({
 }) {
   return (
     <TooltipProvider>
+      <SmoothScroll />
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset className="bg-[#f4f8fb]">
