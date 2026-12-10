@@ -4,7 +4,7 @@ Dokumen ini untuk agent/AI yang perlu mengambil atau mengirim data SI-Tuntas tan
 
 - Base URL default: `http://localhost:8000/api`
 - Base URL diatur lewat env `NEXT_PUBLIC_API_URL` (lihat `.env.local`)
-- Semua request dan response berformat JSON
+- Semua response berformat JSON; request unggah berkas memakai `multipart/form-data`
 - Semua ID berupa UUID
 - Waktu berformat ISO 8601 (`created_at`, `updated_at`, `tenggat`, `verified_at`)
 - Kecuali `tanggal_lhp` yang berformat `dd/mm/yyyy` mengikuti halaman internal
@@ -39,12 +39,15 @@ Token Sanctum disimpan frontend di `localStorage` bila "Remember me" dicentang, 
 | POST | `/logout` | Ya | Semua | Hapus token aktif |
 | GET | `/me` | Ya | Semua | Profil user saat ini |
 | GET | `/tindak-lanjut` | Ya | Semua | Daftar tindak lanjut |
-| POST | `/tindak-lanjut` | Ya | Auditee | Buat tindak lanjut |
-| GET | `/tindak-lanjut/{id}` | Ya | Semua | Detail tindak lanjut |
+| POST | `/tindak-lanjut` | Ya | Auditee | Buat tindak lanjut, boleh lampirkan `bukti[]` |
+| GET | `/tindak-lanjut/{id}` | Ya | Semua | Detail tindak lanjut beserta bukti dan riwayat |
 | PUT | `/tindak-lanjut/{id}` | Ya | Auditee | Ubah tindak lanjut |
-| DELETE | `/tindak-lanjut/{id}` | Ya | Auditee | Hapus tindak lanjut |
+| DELETE | `/tindak-lanjut/{id}` | Ya | Auditee | Hapus tindak lanjut beserta berkas bukti |
 | POST | `/tindak-lanjut/{id}/verifikasi` | Ya | Anev, Administrator | Terima atau tolak |
-| POST | `/tindak-lanjut/{id}/kirim-ulang` | Ya | Auditee | Kirim ulang setelah ditolak |
+| POST | `/tindak-lanjut/{id}/kirim-ulang` | Ya | Auditee | Kirim ulang, boleh sekaligus perbaiki uraian dan bukti |
+| POST | `/tindak-lanjut/{id}/bukti` | Ya | Auditee | Tambah berkas bukti |
+| GET | `/tindak-lanjut/{id}/bukti/{bukti}` | Ya | Semua | Unduh berkas bukti |
+| DELETE | `/tindak-lanjut/{id}/bukti/{bukti}` | Ya | Auditee | Hapus berkas bukti |
 | GET | `/pelaporan-penugasan` | Ya | Anev, Administrator, Super Admin | Daftar LHP terbit untuk dipilih |
 | GET | `/pelaporan-penugasan/{id}` | Ya | Anev, Administrator, Super Admin | Detail temuan dan rekomendasi per LHP |
 | GET | `/rekomendasi` | Ya | Auditee | Daftar rekomendasi objek beserta status tindak lanjut |
@@ -163,6 +166,22 @@ Response `200`:
       "alasan_penolakan": null,
       "created_at": "2026-12-10T00:00:00.000000Z",
       "updated_at": "2026-12-10T00:00:00.000000Z",
+      "bukti": [
+        {
+          "id": "uuid",
+          "tindak_lanjut_id": "uuid",
+          "file_path": "bukti_tindak_lanjut/2026/12/uuid.enc",
+          "original_name": "bukti.png",
+          "mime_type": "image/png",
+          "file_size": 102400,
+          "file_hash": "sha256",
+          "uploaded_by": "uuid",
+          "is_encrypted": true,
+          "created_at": "2026-12-10T00:00:00.000000Z",
+          "updated_at": "2026-12-10T00:00:00.000000Z",
+          "download_url": "http://localhost:8000/api/tindak-lanjut/<id>/bukti/<bukti_id>"
+        }
+      ],
       "rekomendasi": {
         "id": "uuid",
         "temuan_id": "uuid",
@@ -197,10 +216,12 @@ Response `200`:
 
 Nama relasi mengikuti model Laravel: `rekomendasi`, `temuan`, `pelaporan_penugasan`, `rencana_penugasan`, `objek_pengawasan`. Setiap model dikembalikan dengan seluruh kolomnya; contoh di atas hanya kolom penting.
 
+Catatan berkas bukti: setiap item `bukti` memuat `download_url`. Berkas tidak dapat dipratinjau di browser; tautan itu selalu mengunduh. `file_path`, `file_hash`, dan `is_encrypted` adalah metadata internal dan tidak perlu ditampilkan di UI.
+
 Status yang mungkin:
 
 - `DIKIRIM`
-- `MENUNGGU_VERIFIKASI`
+- `MENUNGGU_VERIFIKASI` (belum dipakai backend saat ini)
 - `DITERIMA`
 - `DITOLAK`
 
@@ -208,37 +229,65 @@ Status yang mungkin:
 
 `GET /tindak-lanjut/{id}`
 
-Response `200` sama seperti satu item pada daftar. `404` jika tidak ada. Auditee mendapat `403` jika data bukan milik objek pengawasannya.
+Response `200`: satu item seperti pada daftar, ditambah `riwayat[]` berurutan dari peristiwa terlama. `404` jika tidak ada. Auditee mendapat `403` jika data bukan milik objek pengawasannya.
+
+`riwayat` mencatat setiap verifikasi dan pengiriman ulang, sehingga alasan penolakan lama tetap tersedia meskipun `alasan_penolakan` pada data utama sudah dikosongkan:
+
+```json
+"riwayat": [
+  {
+    "id": "uuid",
+    "tindak_lanjut_id": "uuid",
+    "status": "DITOLAK",
+    "alasan": "Bukti kurang jelas.",
+    "aktor_id": "uuid",
+    "created_at": "2026-12-10T00:00:00.000000Z",
+    "updated_at": "2026-12-10T00:00:00.000000Z",
+    "aktor": { "id": "uuid", "nama_lengkap": "Nama Pemeriksa" }
+  },
+  {
+    "id": "uuid",
+    "tindak_lanjut_id": "uuid",
+    "status": "DIKIRIM",
+    "alasan": null,
+    "aktor_id": "uuid",
+    "created_at": "2026-12-10T00:05:00.000000Z",
+    "updated_at": "2026-12-10T00:05:00.000000Z",
+    "aktor": { "id": "uuid", "nama_lengkap": "Nama Auditee" }
+  }
+]
+```
+
+Nilai `riwayat[].status`: `DITERIMA`, `DITOLAK`, atau `DIKIRIM`.
 
 ## 6. Buat Tindak Lanjut
 
 `POST /tindak-lanjut`
 
-Hanya Objek Pemeriksaan (auditee).
+Hanya Objek Pemeriksaan (auditee). Kirim sebagai `multipart/form-data` bila menyertakan berkas.
 
 Body:
 
-```json
-{
-  "rekomendasi_id": "uuid",
-  "uraian": "Uraian tindak lanjut, maksimal 5000 karakter",
-  "tenggat": "2026-12-31"
-}
-```
+| Field | Wajib | Keterangan |
+| --- | --- | --- |
+| `rekomendasi_id` | Ya | UUID rekomendasi milik objek pengawasan |
+| `uraian` | Ya | Teks, maksimal 5000 karakter |
+| `bukti[]` | Tidak | Berkas bukti, maksimal 10 berkas |
+| `tenggat` | Tidak | Diabaikan server |
 
-`tenggat` opsional.
+Berkas `bukti[]` yang diterima: `pdf`, `doc`, `docx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png`, `zip`, `rar`, `7z`; maksimal 25MB per berkas. Tipe berkas diperiksa dari isi, bukan dari nama.
 
 Response `201`:
 
 ```json
-{ "data": { "id": "uuid", "rekomendasi_id": "uuid", "uraian": "...", "status": "DIKIRIM" } }
+{ "data": { "id": "uuid", "rekomendasi_id": "uuid", "uraian": "...", "status": "DIKIRIM", "bukti": [] } }
 ```
 
 Error:
 
 - `403` bukan auditee, akun belum terhubung objek pengawasan, atau rekomendasi milik objek lain
 - `409` rekomendasi sudah punya tindak lanjut
-- `422` validasi gagal
+- `422` validasi gagal, termasuk tipe atau ukuran berkas
 
 Satu rekomendasi hanya boleh punya satu tindak lanjut.
 
@@ -246,7 +295,7 @@ Satu rekomendasi hanya boleh punya satu tindak lanjut.
 
 `PUT /tindak-lanjut/{id}`
 
-Hanya auditee dan hanya saat status `DIKIRIM` atau `DITOLAK`.
+Hanya auditee dan hanya saat status `DIKIRIM` atau `DITOLAK`, serta hanya oleh akun pembuatnya.
 
 Body:
 
@@ -257,18 +306,18 @@ Body:
 }
 ```
 
-Response `200`: `{ "data": { ... } }`
+`tenggat` diabaikan server. Response `200`: `{ "data": { ... } }`
 
 Error:
 
-- `403` bukan auditee atau bukan data miliknya
+- `403` bukan auditee, bukan pembuat, atau bukan data miliknya
 - `409` status tidak mengizinkan perubahan
 
 ## 8. Hapus Tindak Lanjut
 
 `DELETE /tindak-lanjut/{id}`
 
-Hanya auditee dan hanya saat status `DIKIRIM` atau `DITOLAK`.
+Hanya auditee, hanya oleh akun pembuat, dan hanya saat status `DIKIRIM` atau `DITOLAK`. Seluruh berkas bukti ikut dihapus dari penyimpanan.
 
 Response `204` tanpa body.
 
@@ -291,7 +340,7 @@ Body:
 
 Nilai `hasil`: `diterima` atau `ditolak`. `alasan` wajib saat `ditolak`, maksimal 5000 karakter.
 
-Response `200`: `{ "data": { ... } }` dengan status `DITERIMA` atau `DITOLAK`, plus `verified_by` dan `verified_at`.
+Response `200`: `{ "data": { ... } }` dengan status `DITERIMA` atau `DITOLAK`, plus `verified_by` dan `verified_at`. Setiap verifikasi menambah satu baris `riwayat` yang dapat dibaca lewat detail.
 
 Error:
 
@@ -303,15 +352,64 @@ Error:
 
 `POST /tindak-lanjut/{id}/kirim-ulang`
 
-Hanya auditee dan hanya saat status `DITOLAK`. Status kembali ke `DIKIRIM`, `alasan_penolakan`, `verified_by`, dan `verified_at` dikosongkan.
+Hanya auditee, hanya oleh akun pembuat, dan hanya saat status `DITOLAK`. Status kembali ke `DIKIRIM`, sedangkan `alasan_penolakan`, `verified_by`, dan `verified_at` dikosongkan. Alasan penolakan sebelumnya tetap tersimpan di `riwayat`.
 
-Body: kosong.
+Perbaikan dapat dikirim sekaligus dalam request ini. Kirim sebagai `multipart/form-data` bila menyertakan berkas.
 
-Response `200`: `{ "data": { ... } }`
+Body (opsional):
 
-Error: `403` atau `409`.
+| Field | Wajib | Keterangan |
+| --- | --- | --- |
+| `uraian` | Tidak | Uraian pengganti, maksimal 5000 karakter |
+| `bukti[]` | Tidak | Berkas tambahan, aturan sama seperti buat tindak lanjut |
 
-## 11. Daftar Pelaporan LHP Terbit
+Response `200`: `{ "data": { ... } }` beserta `bukti` dan `riwayat`.
+
+Error: `403` bukan pembuat atau data milik objek lain, `409` status bukan `DITOLAK`, `422` validasi gagal.
+
+## 11. Tambah Bukti Tindak Lanjut
+
+`POST /tindak-lanjut/{id}/bukti`
+
+Hanya auditee, hanya oleh akun pembuat, dan hanya saat status `DIKIRIM` atau `DITOLAK`.
+
+Body `multipart/form-data`:
+
+| Field | Wajib | Keterangan |
+| --- | --- | --- |
+| `bukti[]` | Ya | Minimal 1 berkas, maksimal 10 berkas per request |
+
+Jumlah total berkas pada satu tindak lanjut dibatasi 10. Aturan tipe dan ukuran sama seperti buat tindak lanjut.
+
+Response `201`: `{ "data": { ... } }` dengan daftar `bukti` terbaru.
+
+Error: `403`, `409` status tidak mengizinkan, `422` validasi gagal atau jumlah berkas melebihi batas.
+
+## 12. Hapus Bukti Tindak Lanjut
+
+`DELETE /tindak-lanjut/{id}/bukti/{bukti}`
+
+Hanya auditee, hanya oleh akun pembuat, dan hanya saat status `DIKIRIM` atau `DITOLAK`. Berkas fisik ikut dihapus.
+
+Response `204` tanpa body. `404` bila `bukti` bukan milik tindak lanjut tersebut. Error: `403` atau `409`.
+
+## 13. Unduh Bukti Tindak Lanjut
+
+`GET /tindak-lanjut/{id}/bukti/{bukti}`
+
+Akses sama seperti detail: auditee hanya untuk objek pengawasannya, Anev/Administrator untuk semua.
+
+Response `200` berupa isi berkas dengan header:
+
+- `Content-Type: application/octet-stream`
+- `Content-Disposition: attachment`
+- `X-Content-Type-Options: nosniff`
+
+Gunakan `bukti[].download_url` dari detail atau daftar. Peramban akan mengunduh berkas, bukan menampilkannya. Jangan membuat tautan langsung ke `file_path`; berkas tersimpan terenkripsi dan hanya bisa diunduh lewat endpoint ini.
+
+Error: `403` beda objek pengawasan, `404` bila `bukti` bukan milik tindak lanjut tersebut.
+
+## 14. Daftar Pelaporan LHP Terbit
 
 `GET /pelaporan-penugasan`
 
@@ -360,7 +458,7 @@ Response `200`:
 
 Pakai `id` pelaporan ini pada endpoint detail di bawah.
 
-## 12. Detail Temuan dan Rekomendasi per LHP
+## 15. Detail Temuan dan Rekomendasi per LHP
 
 `GET /pelaporan-penugasan/{id}`
 
@@ -409,7 +507,7 @@ Endpoint ini hanya untuk menampilkan. Tidak ada endpoint tulis temuan/rekomendas
 
 `tindak_lanjut` pada setiap rekomendasi berisi `{ id, status, alasan_penolakan }` atau `null` bila belum diisi. Status yang mungkin: `DIKIRIM`, `MENUNGGU_VERIFIKASI`, `DITERIMA`, `DITOLAK`.
 
-## 13. Daftar Rekomendasi Objek Pemeriksaan
+## 16. Daftar Rekomendasi Objek Pemeriksaan
 
 `GET /rekomendasi`
 
@@ -465,6 +563,10 @@ Response `200`:
 - `tindak_lanjut` bernilai `null` bila rekomendasi belum diisi.
 - Pakai `id` rekomendasi sebagai `rekomendasi_id` saat `POST /tindak-lanjut`.
 - Jangan mengirim `POST /tindak-lanjut` bila `tindak_lanjut` sudah terisi; endpoint itu akan membalas `409` (satu rekomendasi hanya boleh punya satu tindak lanjut). Untuk status `DITOLAK`, gunakan `POST /tindak-lanjut/{id}/kirim-ulang` dengan `id` dari `tindak_lanjut.id`.
+- Bukti tindak lanjut tidak bisa dipratinjau. Selalu pakai `bukti[].download_url`, jangan menyusun URL sendiri. Unggah berkas memakai `multipart/form-data`, bukan JSON.
+- `alasan_penolakan` dikosongkan setelah kirim ulang. Riwayat penolakan ada di `riwayat[]` pada detail tindak lanjut.
+- `kirim-ulang`, ubah, dan hapus hanya boleh oleh akun pembuat tindak lanjut, bukan sekadar akun lain pada objek yang sama.
+- Status `MENUNGGU_VERIFIKASI` belum dipakai backend; abaikan nilai itu.
 
 ## Contoh Alur dengan curl
 
@@ -513,6 +615,25 @@ curl -s -X POST "$BASE/tindak-lanjut/<id>/verifikasi" \
   -H 'Accept: application/json' \
   -H 'Content-Type: application/json' \
   -d '{"hasil":"diterima"}'
+
+# Auditee: kirim ulang sambil melampirkan bukti perbaikan
+curl -s -X POST "$BASE/tindak-lanjut/<id>/kirim-ulang" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json' \
+  -F 'uraian=Uraian yang sudah diperbaiki' \
+  -F 'bukti[]=@/path/ke/bukti.pdf'
+
+# Auditee: tambah bukti pada tindak lanjut yang masih dapat diubah
+curl -s -X POST "$BASE/tindak-lanjut/<id>/bukti" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json' \
+  -F 'bukti[]=@/path/ke/bukti.png'
+
+# Unduh bukti (selalu attachment, tidak dipratinjau)
+curl -sL "$BASE/tindak-lanjut/<id>/bukti/<bukti_id>" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json' \
+  -o bukti.png
 ```
 
 ## Catatan untuk Agent
