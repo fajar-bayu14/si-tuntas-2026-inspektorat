@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { ArrowRight, Check, Eye, EyeOff, Lock, Mail } from "lucide-react"
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react"
 
 import { cn } from "cn"
 
@@ -13,11 +13,9 @@ import { Label } from "@/components/ui/label"
 import { login } from "@/lib/api"
 import { getLoginErrorMessage, setToken } from "@/lib/auth"
 
-const FEATURES = [
-  { label: "Tindak Lanjut", color: "bg-[#e39a24]" },
-  { label: "Verifikasi", color: "bg-[#1197ad]" },
-  { label: "Tuntas", color: "bg-[#2ea178]" },
-] as const
+const FIELD =
+  "h-[42px] rounded-[8px] border-[#d3dce4] bg-white pl-10 text-[14px] text-[#112438] shadow-xs focus-visible:border-[#4c79ad] focus-visible:ring-2 focus-visible:ring-[#4c79ad]/30"
+const LABEL = "text-[14px] font-semibold text-[#112438]"
 
 export function LoginForm({
   className,
@@ -116,10 +114,7 @@ export function LoginForm({
 
           <form className="mt-6 flex flex-col" onSubmit={handleSubmit}>
             <div className="flex flex-col gap-2">
-              <Label
-                htmlFor="login"
-                className="text-[14px] font-semibold text-[#112438]"
-              >
+              <Label htmlFor="login" className={LABEL}>
                 Email / Username / NIP
               </Label>
               <div className="relative flex items-center">
@@ -135,16 +130,13 @@ export function LoginForm({
                   spellCheck={false}
                   autoFocus
                   required
-                  className="h-[42px] rounded-[8px] border-[#6483a4] bg-white pr-3.5 pl-10 text-[14px] text-[#112438] shadow-xs ring-2 ring-[#6483a4]/20 focus-visible:border-[#4c79ad] focus-visible:ring-2 focus-visible:ring-[#4c79ad]/30"
+                  className={cn(FIELD, "pr-3.5")}
                 />
               </div>
             </div>
 
             <div className="mt-4 flex flex-col gap-2">
-              <Label
-                htmlFor="password"
-                className="text-[14px] font-semibold text-[#112438]"
-              >
+              <Label htmlFor="password" className={LABEL}>
                 Password
               </Label>
               <div className="relative flex items-center">
@@ -158,7 +150,7 @@ export function LoginForm({
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
-                  className="h-[40px] rounded-[8px] border-[#d3dce4] bg-white pr-10 pl-10 text-[14px] text-[#112438] shadow-xs focus-visible:border-[#4c79ad] focus-visible:ring-2 focus-visible:ring-[#4c79ad]/30"
+                  className={cn(FIELD, "pr-10")}
                 />
                 <button
                   type="button"
