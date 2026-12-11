@@ -3,20 +3,35 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import gsap from "gsap"
-import { ArrowLeft, FileText } from "lucide-react"
+import { ArrowLeft, Download, Eye, FileText, ShieldCheck } from "lucide-react"
 
 import { Reveal } from "@/components/dashboard/reveal"
+import {
+  FormTindakLanjut,
+  type TindakLanjutFormMode,
+} from "@/components/rekomendasi/form-tindak-lanjut"
 import { TindakLanjutStatusBadge } from "@/components/tindak-lanjut/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useUser } from "@/components/user-provider"
 import {
   ApiError,
+  fetchDokumenLhpBlob,
   getPelaporanLhpDetail,
   type PelaporanLhpDetailResponse,
+  type TindakLanjutStatus,
 } from "@/lib/api"
 import { getLoginErrorMessage } from "@/lib/auth"
+import { hasAdminRole } from "@/lib/utils"
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -44,9 +59,27 @@ function InfoItem({ label, value }: { label: string; value: string }) {
   )
 }
 
+interface FormState {
+  mode: TindakLanjutFormMode
+  rekomendasiId?: string
+  tindakLanjutId?: string
+  status?: TindakLanjutStatus | null
+}
+
 export function DetailLhp({ id }: { id: string }) {
+  const { user } = useUser()
+  const isAuditee =
+    !!user && user.roles.includes("Auditee") && !hasAdminRole(user.roles)
+
   const [detail, setDetail] = useState<PelaporanLhpDetailResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [form, setForm] = useState<FormState | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [downloadLoading, setDownloadLoading] = useState(false)
+  const [dokumenError, setDokumenError] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -69,7 +102,66 @@ export function DetailLhp({ id }: { id: string }) {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, refreshKey])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
+  }, [previewUrl])
+
+  async function handlePreview() {
+    const dokumen = detail?.dokumen
+    if (!dokumen || previewLoading) return
+
+    setDokumenError(null)
+    setPreviewOpen(true)
+    setPreviewLoading(true)
+
+    try {
+      const blob = await fetchDokumenLhpBlob(dokumen.stream_url)
+      setPreviewUrl(URL.createObjectURL(blob))
+    } catch (err) {
+      setDokumenError(getErrorMessage(err))
+      setPreviewOpen(false)
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
+
+  function handlePreviewOpenChange(open: boolean) {
+    setPreviewOpen(open)
+    if (!open && previewUrl) {
+      URL.revokeObjectURL(previewUrl)
+      setPreviewUrl(null)
+    }
+  }
+
+  async function handleDownload() {
+    const dokumen = detail?.dokumen
+    if (!dokumen || downloadLoading) return
+
+    setDokumenError(null)
+    setDownloadLoading(true)
+
+    try {
+      const blob = await fetchDokumenLhpBlob(dokumen.download_url)
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = objectUrl
+      link.download = dokumen.original_name || "dokumen-lhp.pdf"
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(objectUrl)
+    } catch (err) {
+      setDokumenError(getErrorMessage(err))
+    } finally {
+      setDownloadLoading(false)
+    }
+  }
 
   useEffect(() => {
     const container = listRef.current
@@ -190,6 +282,79 @@ export function DetailLhp({ id }: { id: string }) {
             </Card>
           </Reveal>
 
+          <Reveal delay={0.09}>
+            <Card className="rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec]">
+              <CardContent className="flex flex-col gap-3 p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#e8f1f9] text-[#114898]">
+                      <FileText className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-[13.5px] font-semibold text-[#112438]">
+                          Dokumen Resmi LHP
+                        </h2>
+                        {detail.dokumen?.is_signed ? (
+                          <Badge className="gap-1 border border-[#cde6d8] bg-[#edf8f2] text-[11px] font-medium text-[#1b6b43]">
+                            <ShieldCheck className="size-3" />
+                            Bertanda tangan
+                          </Badge>
+                        ) : null}
+                      </div>
+                      {detail.dokumen ? (
+                        <p className="mt-0.5 truncate text-[12px] text-[#6b7a88]">
+                          {detail.dokumen.original_name} · Versi{" "}
+                          {detail.dokumen.versi} · Tanggal surat{" "}
+                          {detail.dokumen.tanggal_surat}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 text-[12px] text-[#6b7a88]">
+                          Dokumen PDF resmi LHP belum tersedia.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {detail.dokumen ? (
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={previewLoading}
+                        onClick={handlePreview}
+                        className="gap-1.5 border-[#d3dce4] text-[12px] text-[#114898]"
+                      >
+                        <Eye className="size-3.5" />
+                        {previewLoading ? "Memuat..." : "Pratinjau PDF"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={downloadLoading}
+                        onClick={handleDownload}
+                        className="gap-1.5 bg-[#0b3d66] text-[12px] text-white hover:bg-[#114898]"
+                      >
+                        <Download className="size-3.5" />
+                        {downloadLoading ? "Mengunduh..." : "Unduh PDF"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {dokumenError ? (
+                  <p
+                    role="alert"
+                    className="rounded-md bg-[#fceceb] px-3 py-2 text-[12px] text-[#b3473d]"
+                  >
+                    {dokumenError}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          </Reveal>
+
           {detail.temuan.length === 0 ? (
             <Card className="rounded-xl border-0 bg-white py-0 ring-1 ring-[#dbe4ec]">
               <CardContent className="flex flex-col items-center gap-2 p-10 text-center">
@@ -247,9 +412,47 @@ export function DetailLhp({ id }: { id: string }) {
                                   <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed whitespace-pre-line text-[#112438]">
                                     {rekomendasi.uraian_rekomendasi}
                                   </p>
-                                  <TindakLanjutStatusBadge
-                                    status={rekomendasi.tindak_lanjut?.status ?? null}
-                                  />
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <TindakLanjutStatusBadge
+                                      status={rekomendasi.tindak_lanjut?.status ?? null}
+                                    />
+                                    {isAuditee && !rekomendasi.tindak_lanjut ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          setForm({
+                                            mode: "buat",
+                                            rekomendasiId: rekomendasi.id,
+                                          })
+                                        }
+                                        className="h-7 border-[#d3dce4] px-2.5 text-[11.5px] text-[#114898]"
+                                      >
+                                        Isi
+                                      </Button>
+                                    ) : isAuditee &&
+                                      rekomendasi.tindak_lanjut?.status ===
+                                        "DITOLAK" ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          setForm({
+                                            mode: "ubah",
+                                            tindakLanjutId:
+                                              rekomendasi.tindak_lanjut!.id,
+                                            status:
+                                              rekomendasi.tindak_lanjut!.status,
+                                          })
+                                        }
+                                        className="h-7 border-[#d3dce4] px-2.5 text-[11.5px] text-[#b3473d]"
+                                      >
+                                        Perbaiki
+                                      </Button>
+                                    ) : null}
+                                  </div>
                                 </div>
                                 {rekomendasi.tindak_lanjut?.status ===
                                   "DITOLAK" &&
@@ -276,6 +479,43 @@ export function DetailLhp({ id }: { id: string }) {
           )}
         </>
       )}
+
+      <Dialog open={previewOpen} onOpenChange={handlePreviewOpenChange}>
+        <DialogContent className="flex h-[85vh] max-w-5xl flex-col gap-3 p-4 sm:max-w-5xl">
+          <DialogHeader className="pr-8">
+            <DialogTitle className="truncate text-[15px] font-semibold text-[#112438]">
+              {detail?.dokumen?.original_name ?? "Pratinjau Dokumen LHP"}
+            </DialogTitle>
+            {detail?.dokumen ? (
+              <DialogDescription className="text-[12px] text-[#6b7a88]">
+                Versi {detail.dokumen.versi} · Tanggal surat{" "}
+                {detail.dokumen.tanggal_surat}
+              </DialogDescription>
+            ) : null}
+          </DialogHeader>
+          {previewLoading ? (
+            <Skeleton className="h-full w-full flex-1 rounded-lg" />
+          ) : previewUrl ? (
+            <iframe
+              src={previewUrl}
+              title={detail?.dokumen?.original_name ?? "Pratinjau Dokumen LHP"}
+              className="h-full w-full flex-1 rounded-lg border border-[#dbe4ec] bg-[#f8fbfd]"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <FormTindakLanjut
+        open={form !== null}
+        onOpenChange={(open) => {
+          if (!open) setForm(null)
+        }}
+        mode={form?.mode ?? "buat"}
+        rekomendasiId={form?.rekomendasiId}
+        tindakLanjutId={form?.tindakLanjutId}
+        status={form?.status}
+        onSaved={() => setRefreshKey((current) => current + 1)}
+      />
     </div>
   )
 }

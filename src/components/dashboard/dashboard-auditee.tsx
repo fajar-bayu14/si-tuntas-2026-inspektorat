@@ -299,7 +299,7 @@ export function DashboardAuditee() {
                             <TableCell className="px-4 py-3.5 text-right last:pr-5">
                               <Button
                                 nativeButton={false}
-                                render={<Link href="/rekomendasi" />}
+                                render={<Link href={`/lhp/${item.pelaporan.id}`} />}
                                 variant="outline"
                                 size="sm"
                                 className="border-[#d3dce4] text-[12px] text-[#114898]"

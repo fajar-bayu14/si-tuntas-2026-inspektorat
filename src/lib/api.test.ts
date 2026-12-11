@@ -7,6 +7,7 @@ import {
   deleteBuktiTindakLanjut,
   deleteTindakLanjut,
   downloadBuktiTindakLanjut,
+  fetchDokumenLhpBlob,
   getAllRekomendasi,
   getCaptcha,
   getPelaporanLhpDetail,
@@ -195,6 +196,57 @@ describe("pelaporan LHP requests", () => {
     expect(detail.pelaporan.id).toBe("lhp-1")
     const [url] = fetchMock.mock.calls[0]
     expect(String(url)).toContain("/pelaporan-penugasan/lhp%2F1")
+  })
+
+  it("fetches LHP PDF document blob with Bearer token and Accept application/pdf", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("pdf-bytes", {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const blob = await fetchDokumenLhpBlob(
+      "http://localhost:8000/api/pelaporan-penugasan/lhp-1/dokumen/stream",
+    )
+
+    expect(blob).toBeInstanceOf(Blob)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe(
+      "http://localhost:8000/api/pelaporan-penugasan/lhp-1/dokumen/stream",
+    )
+    expect((init as RequestInit).headers).toEqual({
+      Accept: "application/pdf",
+      Authorization: "Bearer token-123",
+    })
+  })
+
+  it("throws ApiError or NetworkError when fetching LHP PDF document fails", async () => {
+    stubToken()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: "Arsip LHP tidak ada." }), {
+          status: 404,
+        }),
+      ),
+    )
+
+    await expect(
+      fetchDokumenLhpBlob(
+        "http://localhost:8000/api/pelaporan-penugasan/lhp-1/dokumen/unduh",
+      ),
+    ).rejects.toEqual(new ApiError(404, "Arsip LHP tidak ada."))
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+
+    await expect(
+      fetchDokumenLhpBlob(
+        "http://localhost:8000/api/pelaporan-penugasan/lhp-1/dokumen/unduh",
+      ),
+    ).rejects.toBeInstanceOf(NetworkError)
   })
 })
 

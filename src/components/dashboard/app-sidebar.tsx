@@ -4,7 +4,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  ClipboardList,
   FileCheck2,
   FileText,
   LayoutDashboard,
@@ -30,7 +29,7 @@ import { getInitials, getRoleLabel, hasAdminRole } from "@/lib/utils"
 
 const auditeeNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Rekomendasi", url: "/rekomendasi", icon: ClipboardList },
+  { title: "Daftar LHP", url: "/lhp", icon: FileText },
   { title: "Tindak Lanjut", url: "/tindak-lanjut", icon: FileCheck2 },
 ]
 

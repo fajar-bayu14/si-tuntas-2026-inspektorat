@@ -136,8 +136,18 @@ export interface TemuanLhp {
   rekomendasi: RekomendasiLhp[]
 }
 
+export interface DokumenLhp {
+  original_name: string
+  versi: number
+  tanggal_surat: string
+  is_signed: boolean
+  stream_url: string
+  download_url: string
+}
+
 export interface PelaporanLhpDetailResponse {
   pelaporan: PelaporanLhpDetail
+  dokumen?: DokumenLhp | null
   temuan: TemuanLhp[]
 }
 
@@ -254,22 +264,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return data as T
 }
 
-export async function downloadBuktiTindakLanjut(
-  tindakLanjutId: string,
-  buktiId: string,
-): Promise<Blob> {
+async function fetchBlob(url: string, accept: string): Promise<Blob> {
   const token = getToken()
-  const headers: Record<string, string> = { Accept: "application/json" }
+  const headers: Record<string, string> = { Accept: accept }
   if (token) {
     headers.Authorization = `Bearer ${token}`
   }
 
   let response: Response
   try {
-    response = await fetch(
-      `${API_BASE_URL}/tindak-lanjut/${encodeURIComponent(tindakLanjutId)}/bukti/${encodeURIComponent(buktiId)}`,
-      { headers },
-    )
+    response = await fetch(url, { headers })
   } catch {
     throw new NetworkError()
   }
@@ -279,6 +283,20 @@ export async function downloadBuktiTindakLanjut(
   }
 
   return response.blob()
+}
+
+export async function downloadBuktiTindakLanjut(
+  tindakLanjutId: string,
+  buktiId: string,
+): Promise<Blob> {
+  return fetchBlob(
+    `${API_BASE_URL}/tindak-lanjut/${encodeURIComponent(tindakLanjutId)}/bukti/${encodeURIComponent(buktiId)}`,
+    "application/json",
+  )
+}
+
+export async function fetchDokumenLhpBlob(url: string): Promise<Blob> {
+  return fetchBlob(url, "application/pdf")
 }
 
 export async function getCaptcha(): Promise<CaptchaChallenge> {

@@ -47,7 +47,7 @@ function getErrorMessage(error: unknown): string {
       return "Sesi Anda telah berakhir. Silakan masuk kembali."
     }
     if (error.status === 403) {
-      return "Anda tidak memiliki akses ke daftar LHP. Halaman ini hanya untuk Anev dan Administrator."
+      return "Anda tidak memiliki akses ke daftar LHP."
     }
   }
   return getLoginErrorMessage(error)
