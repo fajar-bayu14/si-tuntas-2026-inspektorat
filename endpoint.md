@@ -25,13 +25,14 @@ Token Sanctum disimpan frontend di `localStorage` bila "Remember me" dicentang, 
 
 ### Peran yang boleh login
 
-SI-Tuntas hanya dapat diakses oleh tiga role portal:
+SI-Tuntas hanya dapat diakses oleh role portal berikut:
 
 - Objek Pemeriksaan (auditee)
 - Anev
 - Administrator
+- Super Admin
 
-Akun yang hanya memiliki role `Super Admin` ditolak dengan `403`. Akun `Super Admin` yang juga memegang role `Administrator` atau `Anev` tetap dapat masuk.
+`Super Admin` diperlakukan sama seperti `Administrator`: akses data dan batasan tulisannya identik, tanpa kekuatan tambahan. Role lain di luar daftar ini ditolak dengan `403`.
 
 ## Ringkasan Endpoint
 
@@ -66,7 +67,7 @@ Akun yang hanya memiliki role `Super Admin` ditolak dengan `403`. Akun `Super Ad
 | GET | `/nhp/{id}/tanggapan/stream` | Ya | Auditee (objeknya), Anev, Administrator | Pratinjau PDF tanggapan NHP (inline) |
 | GET | `/nhp/{id}/tanggapan/unduh` | Ya | Auditee (objeknya), Anev, Administrator | Unduh PDF tanggapan NHP (attachment) |
 
-Semua path di atas relatif terhadap base URL, misalnya `http://localhost:8000/api/login`.
+Semua path di atas relatif terhadap base URL, misalnya `http://localhost:8000/api/login`. Di seluruh endpoint, `Super Admin` mengikuti akses `Administrator`.
 
 ## Ambil Captcha
 
@@ -160,7 +161,7 @@ Response `200`:
 `GET /tindak-lanjut`
 
 - Auditee: hanya tindak lanjut milik objek pengawasannya
-- Anev/Administrator: semua data
+- Anev/Administrator/Super Admin: semua data
 - Urutan: terbaru lebih dulu
 
 Response `200`:
@@ -411,7 +412,7 @@ Response `204` tanpa body. `404` bila `bukti` bukan milik tindak lanjut tersebut
 
 `GET /tindak-lanjut/{id}/bukti/{bukti}`
 
-Akses sama seperti detail: auditee hanya untuk objek pengawasannya, Anev/Administrator untuk semua.
+Akses sama seperti detail: auditee hanya untuk objek pengawasannya, Anev/Administrator/Super Admin untuk semua.
 
 Response `200` berupa isi berkas dengan header:
 
@@ -427,7 +428,7 @@ Error: `403` beda objek pengawasan, `404` bila `bukti` bukan milik tindak lanjut
 
 `GET /pelaporan-penugasan`
 
-Dapat diakses Auditee, Anev, dan Administrator. Untuk Auditee, daftar dibatasi pada pelaporan dari objek pengawasannya sendiri; Auditee tanpa `objek_pengawasan_id` mendapat `403`.
+Dapat diakses Auditee, Anev, Administrator, dan Super Admin. Untuk Auditee, daftar dibatasi pada pelaporan dari objek pengawasannya sendiri; Auditee tanpa `objek_pengawasan_id` mendapat `403`.
 
 Hanya mengembalikan pelaporan berstatus `LHP_TERBIT`, rencana penugasannya `ACCEPTED`, dan memiliki arsip LHP berstatus `AKTIF`.
 
@@ -535,7 +536,7 @@ Endpoint ini hanya untuk menampilkan. Tidak ada endpoint tulis temuan/rekomendas
 
 `GET /rekomendasi`
 
-Hanya Objek Pemeriksaan (auditee). Anev/Administrator `403`, akun auditee tanpa `objek_pengawasan_id` juga `403`.
+Hanya Objek Pemeriksaan (auditee). Anev/Administrator/Super Admin `403`, akun auditee tanpa `objek_pengawasan_id` juga `403`.
 
 Mengembalikan **seluruh** rekomendasi milik objek pengawasan pengguna dari pelaporan berstatus `LHP_TERBIT` dan rencana `ACCEPTED`, termasuk yang sudah maupun belum punya tindak lanjut. Bentuknya satu daftar datar, tidak dikelompokkan per LHP.
 
@@ -598,7 +599,7 @@ Response `200`:
 
 `GET /pelaporan-penugasan/{id}/dokumen/stream`
 
-Mengirim berkas PDF LHP resmi secara inline untuk ditampilkan di peramban. Akses sama seperti detail: Auditee hanya untuk objeknya, Anev/Administrator untuk semua. Pelaporan harus `LHP_TERBIT`, rencana `ACCEPTED`, dan memiliki arsip LHP `AKTIF`.
+Mengirim berkas PDF LHP resmi secara inline untuk ditampilkan di peramban. Akses sama seperti detail: Auditee hanya untuk objeknya, Anev/Administrator/Super Admin untuk semua. Pelaporan harus `LHP_TERBIT`, rencana `ACCEPTED`, dan memiliki arsip LHP `AKTIF`.
 
 Response `200`:
 
@@ -636,7 +637,7 @@ Untuk tombol unduh, ambil `dokumen.download_url` dengan cara yang sama lalu picu
 
 `GET /nhp`
 
-Dapat diakses Auditee, Anev, dan Administrator. Auditee hanya melihat NHP milik objek pengawasannya sendiri; Auditee tanpa `objek_pengawasan_id` mendapat `403`.
+Dapat diakses Auditee, Anev, Administrator, dan Super Admin. Auditee hanya melihat NHP milik objek pengawasannya sendiri; Auditee tanpa `objek_pengawasan_id` mendapat `403`.
 
 Hanya mengembalikan NHP yang sudah resmi disampaikan ke objek pemeriksaan, yaitu pelaporan yang sudah mencapai `NHP_DISAMPAIKAN` atau tahap LHP setelahnya, rencana penugasannya `ACCEPTED`, dan memiliki arsip NHP berstatus `AKTIF`. NHP yang masih disusun, direviu, atau menunggu tanda tangan tidak muncul.
 
@@ -692,7 +693,7 @@ Pakai `id` pelaporan ini pada endpoint detail dan dokumen di bawah.
 - `sisa_hari_tanggapan`: sisa hari kerja menuju tenggat. Bernilai `0` bila tenggat sudah lewat atau tidak ada tenggat.
 - `is_tenggat_expired`: `true` bila status masih `NHP_DISAMPAIKAN` tetapi tenggat sudah lewat.
 - `is_dianggap_setuju`: `true` bila NHP sudah otomatis dianggap disetujui karena tenggat lewat tanpa tanggapan.
-- `can_kirim_tanggapan`: `true` hanya untuk Auditee pemilik objek, saat status `NHP_DISAMPAIKAN` dan tenggat belum lewat. Selalu `false` untuk Anev/Administrator.
+- `can_kirim_tanggapan`: `true` hanya untuk Auditee pemilik objek, saat status `NHP_DISAMPAIKAN` dan tenggat belum lewat. Selalu `false` untuk Anev/Administrator/Super Admin.
 - `has_berita_acara`, `has_tanggapan`: menandai apakah arsip aktif tersedia.
 
 Saat daftar dimuat, backend ikut memproses NHP `NHP_DISAMPAIKAN` yang tenggatnya sudah lewat: status berubah menjadi `DRAFT_LHP`, `catatan_terakhir` diperbarui, dan log `NHP_DIANGGAP_SETUJU` ditulis. Jadi `status` pada response bisa sudah berubah dari kondisi sebelumnya.
@@ -781,7 +782,7 @@ Error: `401` tanpa token, `403` role/objek tidak berhak atau NHP belum disampaik
 
 `POST /nhp/{id}/tanggapan`
 
-Hanya Auditee pemilik objek pengawasan. Anev/Administrator, Auditee objek lain, atau Auditee tanpa `objek_pengawasan_id` mendapat `403`.
+Hanya Auditee pemilik objek pengawasan. Anev/Administrator/Super Admin, Auditee objek lain, atau Auditee tanpa `objek_pengawasan_id` mendapat `403`.
 
 Body `multipart/form-data`:
 
@@ -847,7 +848,7 @@ curl -s "$BASE/rekomendasi" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json'
 
-# Anev/Admin/Auditee: pilih LHP lalu lihat dokumen, temuan, dan rekomendasinya
+# Anev/Admin/Super Admin/Auditee: pilih LHP lalu lihat dokumen, temuan, dan rekomendasinya
 curl -s "$BASE/pelaporan-penugasan?search=LHP" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json'
@@ -867,7 +868,7 @@ curl -sL "$BASE/pelaporan-penugasan/<pelaporan_id>/dokumen/unduh" \
   -H "Authorization: Bearer $TOKEN" \
   -o lhp.pdf
 
-# Anev/Admin/Auditee: daftar NHP yang sudah disampaikan
+# Anev/Admin/Super Admin/Auditee: daftar NHP yang sudah disampaikan
 curl -s "$BASE/nhp?search=ST-001" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json'
@@ -898,7 +899,7 @@ curl -s -X POST "$BASE/nhp/<pelaporan_id>/tanggapan" \
   -F 'file_tanggapan=@/path/ke/surat-tanggapan.pdf' \
   -F 'catatan=Tanggapan resmi objek pemeriksaan'
 
-# Verifikasi (Anev/Administrator)
+# Verifikasi (Anev/Administrator/Super Admin)
 curl -s -X POST "$BASE/tindak-lanjut/<id>/verifikasi" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json' \
@@ -929,7 +930,7 @@ curl -sL "$BASE/tindak-lanjut/<id>/bukti/<bukti_id>" \
 
 - Jangan mengarang data. Ambil dari endpoint di atas.
 - Di kode frontend, jangan menulis `fetch` mentah di komponen. Semua akses API lewat `src/lib/api.ts`; `request()` sudah mengirim `Authorization: Bearer` bila token tersedia.
-- SI-Tuntas hanya untuk tiga role: Auditee, Anev, dan Administrator. Akun yang hanya berrole Super Admin ditolak `403`.
+- SI-Tuntas hanya untuk role portal: Auditee, Anev, Administrator, dan Super Admin. `Super Admin` mengikuti akses `Administrator`. Role lain ditolak `403`.
 - Captcha login bersifat sekali pakai. Ambil `GET /captcha` baru setelah setiap login gagal.
 - Selalu kirim `Accept: application/json`, kecuali untuk endpoint PDF yang memakai `Accept: application/pdf`.
 - LHP resmi selalu ditampilkan lewat `dokumen.stream_url` dan `dokumen.download_url` dari detail, bukan `file_path` arsip.

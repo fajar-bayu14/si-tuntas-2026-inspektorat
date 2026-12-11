@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { CalendarDays, LogOut } from "lucide-react"
 
 import {
@@ -42,6 +42,12 @@ export function SiteHeader() {
   const router = useRouter()
   const { user, loading } = useUser()
   const [signingOut, setSigningOut] = useState(false)
+
+  // Cache Components menyimpan state route yang disembunyikan (bukan unmount),
+  // jadi status keluar harus direset saat header hilang dari layar.
+  useLayoutEffect(() => {
+    return () => setSigningOut(false)
+  }, [])
 
   async function handleLogout() {
     setSigningOut(true)
