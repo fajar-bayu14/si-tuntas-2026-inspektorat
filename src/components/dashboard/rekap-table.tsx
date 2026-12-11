@@ -147,7 +147,7 @@ export function RekapTable() {
                   {row.belum}
                 </TableCell>
                 <TableCell className="px-4 py-3.5 last:pr-5">
-                  <div className="flex min-w-[120px] items-center gap-2.5">
+                  <div className="flex min-w-[96px] items-center gap-2.5">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eef2f5]">
                       <div
                         className={cn(

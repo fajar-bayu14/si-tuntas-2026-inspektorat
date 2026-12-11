@@ -229,7 +229,7 @@ export function DaftarLhp() {
               </div>
             ) : (
               <>
-                <div ref={tableRef} className="overflow-x-auto">
+                <div ref={tableRef}>
                   <Table>
                     <TableHeader className="bg-[#f6f9fb]">
                       <TableRow className="border-[#e3eaf0] hover:bg-transparent">

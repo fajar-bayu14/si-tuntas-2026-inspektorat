@@ -29,12 +29,42 @@ export type TindakLanjutStatus =
   | "DITERIMA"
   | "DITOLAK"
 
+export interface Bukti {
+  id: string
+  tindak_lanjut_id: string
+  original_name: string
+  mime_type: string
+  file_size: number
+  download_url: string
+  created_at: string
+}
+
+export interface RiwayatTindakLanjut {
+  id: string
+  tindak_lanjut_id: string
+  status: TindakLanjutStatus
+  alasan: string | null
+  aktor_id: string
+  created_at: string
+  updated_at: string
+  aktor?: {
+    id: string
+    nama_lengkap: string
+  } | null
+}
+
 export interface TindakLanjut {
   id: string
   rekomendasi_id: string
   uraian: string
   status: TindakLanjutStatus
   tenggat: string | null
+  created_by: string
+  verified_by: string | null
+  verified_at: string | null
+  alasan_penolakan: string | null
+  bukti: Bukti[]
+  riwayat?: RiwayatTindakLanjut[]
   created_at: string
   updated_at: string
   rekomendasi: {
@@ -136,13 +166,20 @@ export interface Rekomendasi {
 
 export interface TindakLanjutInput {
   uraian: string
-  tenggat?: string
+}
+
+export type VerifikasiHasil = "diterima" | "ditolak"
+
+export interface VerifikasiTindakLanjutInput {
+  hasil: VerifikasiHasil
+  alasan?: string
 }
 
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly errors?: Record<string, string[]>,
   ) {
     super(message)
     this.name = "ApiError"
@@ -161,13 +198,33 @@ interface RequestOptions {
   body?: unknown
 }
 
+function readError(data: unknown, status: number): ApiError {
+  const message =
+    data !== null &&
+    typeof data === "object" &&
+    typeof (data as { message?: unknown }).message === "string"
+      ? (data as { message: string }).message
+      : `Request failed with status ${status}`
+
+  const errors =
+    data !== null &&
+    typeof data === "object" &&
+    typeof (data as { errors?: unknown }).errors === "object" &&
+    (data as { errors: unknown }).errors !== null
+      ? ((data as { errors: Record<string, string[]> }).errors)
+      : undefined
+
+  return new ApiError(status, message, errors)
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let response: Response
 
   const token = getToken()
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
+  const isFormData = options.body instanceof FormData
+  const headers: Record<string, string> = { Accept: "application/json" }
+  if (!isFormData) {
+    headers["Content-Type"] = "application/json"
   }
   if (token) {
     headers.Authorization = `Bearer ${token}`
@@ -177,7 +234,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? "GET",
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.body === undefined
+          ? undefined
+          : isFormData
+            ? (options.body as FormData)
+            : JSON.stringify(options.body),
     })
   } catch {
     throw new NetworkError()
@@ -186,17 +248,37 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data: unknown = await response.json().catch(() => null)
 
   if (!response.ok) {
-    const message =
-      data !== null &&
-      typeof data === "object" &&
-      typeof (data as { message?: unknown }).message === "string"
-        ? (data as { message: string }).message
-        : `Request failed with status ${response.status}`
-
-    throw new ApiError(response.status, message)
+    throw readError(data, response.status)
   }
 
   return data as T
+}
+
+export async function downloadBuktiTindakLanjut(
+  tindakLanjutId: string,
+  buktiId: string,
+): Promise<Blob> {
+  const token = getToken()
+  const headers: Record<string, string> = { Accept: "application/json" }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  let response: Response
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/tindak-lanjut/${encodeURIComponent(tindakLanjutId)}/bukti/${encodeURIComponent(buktiId)}`,
+      { headers },
+    )
+  } catch {
+    throw new NetworkError()
+  }
+
+  if (!response.ok) {
+    throw readError(await response.json().catch(() => null), response.status)
+  }
+
+  return response.blob()
 }
 
 export async function getCaptcha(): Promise<CaptchaChallenge> {
@@ -288,10 +370,29 @@ export async function getTindakLanjutDetail(id: string): Promise<TindakLanjut> {
   return data.data
 }
 
+function toBuktiFormData(files: File[], fields: Record<string, string> = {}): FormData {
+  const form = new FormData()
+  for (const [key, value] of Object.entries(fields)) {
+    form.append(key, value)
+  }
+  for (const file of files) {
+    form.append("bukti[]", file)
+  }
+  return form
+}
+
 export async function createTindakLanjut(
-  input: TindakLanjutInput & { rekomendasi_id: string },
+  input: TindakLanjutInput & { rekomendasi_id: string; bukti?: File[] },
 ): Promise<void> {
-  await request<unknown>("/tindak-lanjut", { method: "POST", body: input })
+  const { bukti, ...fields } = input
+  if (bukti && bukti.length > 0) {
+    await request<unknown>("/tindak-lanjut", {
+      method: "POST",
+      body: toBuktiFormData(bukti, fields),
+    })
+    return
+  }
+  await request<unknown>("/tindak-lanjut", { method: "POST", body: fields })
 }
 
 export async function updateTindakLanjut(
@@ -310,9 +411,54 @@ export async function deleteTindakLanjut(id: string): Promise<void> {
   })
 }
 
-export async function kirimUlangTindakLanjut(id: string): Promise<void> {
-  await request<unknown>(
-    `/tindak-lanjut/${encodeURIComponent(id)}/kirim-ulang`,
-    { method: "POST" },
+export async function kirimUlangTindakLanjut(
+  id: string,
+  input: { uraian?: string; bukti?: File[] } = {},
+): Promise<void> {
+  const path = `/tindak-lanjut/${encodeURIComponent(id)}/kirim-ulang`
+  if (input.bukti && input.bukti.length > 0) {
+    await request<unknown>(path, {
+      method: "POST",
+      body: toBuktiFormData(input.bukti, input.uraian ? { uraian: input.uraian } : {}),
+    })
+    return
+  }
+  await request<unknown>(path, {
+    method: "POST",
+    body: input.uraian ? { uraian: input.uraian } : undefined,
+  })
+}
+
+export async function uploadBuktiTindakLanjut(
+  id: string,
+  files: File[],
+): Promise<void> {
+  await request<unknown>(`/tindak-lanjut/${encodeURIComponent(id)}/bukti`, {
+    method: "POST",
+    body: toBuktiFormData(files),
+  })
+}
+
+export async function deleteBuktiTindakLanjut(
+  tindakLanjutId: string,
+  buktiId: string,
+): Promise<void> {
+  await request<null>(
+    `/tindak-lanjut/${encodeURIComponent(tindakLanjutId)}/bukti/${encodeURIComponent(buktiId)}`,
+    { method: "DELETE" },
   )
+}
+
+export async function verifikasiTindakLanjut(
+  id: string,
+  input: VerifikasiTindakLanjutInput,
+): Promise<TindakLanjut> {
+  const data = await request<{ data: TindakLanjut }>(
+    `/tindak-lanjut/${encodeURIComponent(id)}/verifikasi`,
+    {
+      method: "POST",
+      body: input,
+    },
+  )
+  return data.data
 }

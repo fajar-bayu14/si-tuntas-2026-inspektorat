@@ -4,7 +4,9 @@ import {
   ApiError,
   NetworkError,
   createTindakLanjut,
+  deleteBuktiTindakLanjut,
   deleteTindakLanjut,
+  downloadBuktiTindakLanjut,
   getAllRekomendasi,
   getCaptcha,
   getPelaporanLhpDetail,
@@ -16,6 +18,8 @@ import {
   logout,
   me,
   updateTindakLanjut,
+  uploadBuktiTindakLanjut,
+  verifikasiTindakLanjut,
 } from "./api"
 import { getLoginErrorMessage, TOKEN_KEY } from "./auth"
 
@@ -359,7 +363,6 @@ describe("tindak lanjut write requests", () => {
     await createTindakLanjut({
       rekomendasi_id: "r1",
       uraian: "Uraian",
-      tenggat: "2026-12-31",
     })
 
     const [url, init] = fetchMock.mock.calls[0]
@@ -369,8 +372,58 @@ describe("tindak lanjut write requests", () => {
     expect(JSON.parse(String(requestInit.body))).toEqual({
       rekomendasi_id: "r1",
       uraian: "Uraian",
-      tenggat: "2026-12-31",
     })
+  })
+
+  it("creates a tindak lanjut with multipart when files are attached", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 201 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const file = new File(["isi"], "bukti.pdf", { type: "application/pdf" })
+    await createTindakLanjut({
+      rekomendasi_id: "r1",
+      uraian: "Uraian",
+      bukti: [file],
+    })
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    const headers = init.headers as Record<string, string>
+    expect(init.body).toBeInstanceOf(FormData)
+    expect(headers["Content-Type"]).toBeUndefined()
+    const body = init.body as FormData
+    expect(body.get("rekomendasi_id")).toBe("r1")
+    expect(body.get("uraian")).toBe("Uraian")
+    expect(body.getAll("bukti[]")).toHaveLength(1)
+  })
+
+  it("extracts validation errors from a 422 response", async () => {
+    stubToken()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            message: "Data tidak valid.",
+            errors: { "bukti.0": ["Berkas terlalu besar."] },
+          }),
+          { status: 422 },
+        ),
+      ),
+    )
+
+    const error = await createTindakLanjut({
+      rekomendasi_id: "r1",
+      uraian: "Uraian",
+    }).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(422)
+    expect((error as ApiError).errors?.["bukti.0"]?.[0]).toBe(
+      "Berkas terlalu besar.",
+    )
   })
 
   it("updates a tindak lanjut with a PUT body", async () => {
@@ -416,6 +469,168 @@ describe("tindak lanjut write requests", () => {
     expect(String(url)).toContain("/tindak-lanjut/tl-1/kirim-ulang")
     expect((init as RequestInit).method).toBe("POST")
   })
+
+  it("sends uraian and files in one kirim-ulang request", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const file = new File(["isi"], "revisi.pdf")
+    await kirimUlangTindakLanjut("tl-1", {
+      uraian: "Perbaikan",
+      bukti: [file],
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    const body = init.body as FormData
+    expect(body).toBeInstanceOf(FormData)
+    expect(body.get("uraian")).toBe("Perbaikan")
+    expect(body.getAll("bukti[]")).toHaveLength(1)
+  })
+})
+
+describe("bukti requests", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubToken() {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+  }
+
+  it("uploads files as multipart to the bukti endpoint", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: "tl-1" } }), { status: 201 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await uploadBuktiTindakLanjut("tl-1", [new File(["isi"], "bukti.pdf")])
+
+    const [url, init] = fetchMock.mock.calls[0]
+    const requestInit = init as RequestInit
+    expect(String(url)).toContain("/tindak-lanjut/tl-1/bukti")
+    expect(requestInit.body).toBeInstanceOf(FormData)
+    expect(
+      (requestInit.headers as Record<string, string>)["Content-Type"],
+    ).toBeUndefined()
+  })
+
+  it("deletes a bukti by encoded ids", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(null, { status: 204 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await deleteBuktiTindakLanjut("tl/1", "b/1")
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/tindak-lanjut/tl%2F1/bukti/b%2F1")
+    expect((init as RequestInit).method).toBe("DELETE")
+  })
+
+  it("downloads a bukti blob with the bearer token", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Blob(["isi"]), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const blob = await downloadBuktiTindakLanjut("tl-1", "b1")
+
+    expect(blob).toBeInstanceOf(Blob)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/tindak-lanjut/tl-1/bukti/b1")
+    expect((init as RequestInit).headers).toMatchObject({
+      Authorization: "Bearer token-123",
+    })
+  })
+
+  it("throws ApiError when the download is forbidden", async () => {
+    stubToken()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: "Forbidden" }), { status: 403 }),
+      ),
+    )
+
+    await expect(
+      downloadBuktiTindakLanjut("tl-1", "b1"),
+    ).rejects.toMatchObject({ name: "ApiError", status: 403 })
+  })
+})
+
+describe("verifikasiTindakLanjut", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubToken() {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+  }
+
+  it("posts JSON hasil and alasan to /tindak-lanjut/{id}/verifikasi", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            id: "tl-1",
+            status: "DITOLAK",
+            alasan_penolakan: "Bukti belum lengkap.",
+          },
+        }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const result = await verifikasiTindakLanjut("tl/1", {
+      hasil: "ditolak",
+      alasan: "Bukti belum lengkap.",
+    })
+
+    expect(result.status).toBe("DITOLAK")
+    const [url, init] = fetchMock.mock.calls[0]
+    const requestInit = init as RequestInit
+    expect(String(url)).toContain("/tindak-lanjut/tl%2F1/verifikasi")
+    expect(requestInit.method).toBe("POST")
+    expect((requestInit.headers as Record<string, string>)["Content-Type"]).toBe(
+      "application/json",
+    )
+    expect(JSON.parse(String(requestInit.body))).toEqual({
+      hasil: "ditolak",
+      alasan: "Bukti belum lengkap.",
+    })
+  })
+
+  it.each([403, 409, 422])(
+    "throws ApiError with status %i on verification failure",
+    async (status) => {
+      stubToken()
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(JSON.stringify({ message: "Gagal" }), { status }),
+        ),
+      )
+
+      await expect(
+        verifikasiTindakLanjut("tl-1", { hasil: "diterima" }),
+      ).rejects.toMatchObject({ name: "ApiError", status })
+    },
+  )
 })
 
 describe("getLoginErrorMessage", () => {

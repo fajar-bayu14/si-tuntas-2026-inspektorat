@@ -10,6 +10,8 @@ import {
   FormTindakLanjut,
   type TindakLanjutFormMode,
 } from "@/components/rekomendasi/form-tindak-lanjut"
+import { BuktiList } from "@/components/tindak-lanjut/bukti-list"
+import { DetailTindakLanjut } from "@/components/tindak-lanjut/detail-tindak-lanjut"
 import { TindakLanjutStatusBadge } from "@/components/tindak-lanjut/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -21,6 +23,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -62,10 +71,13 @@ export function DaftarTindakLanjut() {
   const { user } = useUser()
   const isAuditee =
     !!user && user.roles.includes("Auditee") && !hasAdminRole(user.roles)
+  const canVerify = !!user && hasAdminRole(user.roles)
   const [items, setItems] = useState<TindakLanjut[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [form, setForm] = useState<FormState | null>(null)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [buktiView, setBuktiView] = useState<TindakLanjut | null>(null)
   const tableRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -178,14 +190,37 @@ export function DaftarTindakLanjut() {
                 ) : null}
               </div>
             ) : items === null ? (
-              <div className="grid gap-4 p-5">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <div key={index} className="flex items-center gap-4">
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-4 w-20" />
-                  </div>
-                ))}
+              <div ref={tableRef}>
+                <Table>
+                  <TableBody>
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <TableRow key={index} className="border-[#edf1f5]">
+                        <TableCell className="px-4 py-3.5 first:pl-5">
+                          <Skeleton className="h-4 w-full max-w-56" />
+                          <Skeleton className="mt-2 h-3 w-full max-w-72" />
+                        </TableCell>
+                        <TableCell className="hidden px-4 py-3.5 lg:table-cell">
+                          <Skeleton className="h-4 w-28" />
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5">
+                          <Skeleton className="h-4 w-16" />
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5">
+                          <Skeleton className="h-4 w-14" />
+                        </TableCell>
+                        <TableCell className="hidden px-4 py-3.5 sm:table-cell">
+                          <Skeleton className="h-4 w-20" />
+                        </TableCell>
+                        <TableCell className="hidden px-4 py-3.5 xl:table-cell">
+                          <Skeleton className="h-4 w-20" />
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5 text-right last:pr-5">
+                          <Skeleton className="ml-auto h-4 w-12" />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-10 text-center">
@@ -198,7 +233,7 @@ export function DaftarTindakLanjut() {
                 </p>
               </div>
             ) : (
-              <div ref={tableRef} className="overflow-x-auto">
+              <div ref={tableRef}>
                 <Table>
                   <TableHeader className="bg-[#f6f9fb]">
                     <TableRow className="border-[#e3eaf0] hover:bg-transparent">
@@ -211,7 +246,10 @@ export function DaftarTindakLanjut() {
                       <TableHead className="h-11 px-4 text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase">
                         Status
                       </TableHead>
-                      <TableHead className="hidden h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase sm:table-cell">
+                      <TableHead className="h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase">
+                        Bukti
+                      </TableHead>
+                      <TableHead className="hidden h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase lg:table-cell">
                         Tenggat
                       </TableHead>
                       <TableHead className="hidden h-11 px-4 whitespace-nowrap text-[10.5px] font-semibold tracking-[0.08em] text-[#5b6b7a] uppercase xl:table-cell">
@@ -246,7 +284,22 @@ export function DaftarTindakLanjut() {
                         <TableCell className="px-4 py-3.5">
                           <TindakLanjutStatusBadge status={item.status} />
                         </TableCell>
-                        <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#4a5a67] sm:table-cell">
+                        <TableCell className="px-4 py-3.5 text-[12.5px] whitespace-nowrap">
+                          {item.bukti.length > 0 ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setBuktiView(item)}
+                              className="border-[#d3dce4] text-[11.5px] text-[#114898]"
+                            >
+                              {item.bukti.length} berkas
+                            </Button>
+                          ) : (
+                            <span className="text-[12px] text-[#8a98a5]">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#4a5a67] lg:table-cell">
                           {formatDate(item.tenggat)}
                         </TableCell>
                         <TableCell className="hidden px-4 py-3.5 text-[12.5px] whitespace-nowrap text-[#6b7a88] xl:table-cell">
@@ -254,7 +307,7 @@ export function DaftarTindakLanjut() {
                         </TableCell>
                         <TableCell className="px-4 py-3.5 text-right last:pr-5">
                           {isAuditee ? (
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
                               {item.status === "DIKIRIM" ||
                               item.status === "DITOLAK" ? (
                                 <>
@@ -298,7 +351,7 @@ export function DaftarTindakLanjut() {
                                   size="xs"
                                   onClick={() =>
                                     setForm({
-                                      mode: "kirim-ulang",
+                                      mode: "ubah",
                                       tindakLanjutId: item.id,
                                       status: item.status,
                                     })
@@ -316,9 +369,17 @@ export function DaftarTindakLanjut() {
                               ) : null}
                             </div>
                           ) : (
-                            <span className="text-[12px] text-[#8a98a5]">
-                              —
-                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setDetailId(item.id)}
+                              className="border-[#d3dce4] text-[11.5px] text-[#114898]"
+                            >
+                              {canVerify && item.status === "DIKIRIM"
+                                ? "Verifikasi"
+                                : "Detail"}
+                            </Button>
                           )}
                         </TableCell>
                       </TableRow>
@@ -330,6 +391,50 @@ export function DaftarTindakLanjut() {
           </CardContent>
         </Card>
       </Reveal>
+
+      <Sheet
+        open={buktiView !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setBuktiView(null)
+          }
+        }}
+      >
+        <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
+          <SheetHeader className="border-b border-[#eef2f5] pr-12">
+            <SheetTitle className="text-[16px] font-semibold text-[#112438]">
+              Bukti Tindak Lanjut
+            </SheetTitle>
+            <SheetDescription className="text-[12.5px] text-[#6b7a88]">
+              {buktiView?.rekomendasi.temuan.judul_temuan ?? ""}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+            {buktiView ? (
+              <BuktiList
+                tindakLanjutId={buktiView.id}
+                bukti={buktiView.bukti}
+              />
+            ) : null}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <DetailTindakLanjut
+        key={detailId ?? "detail-closed"}
+        open={detailId !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setDetailId(null)
+          }
+        }}
+        tindakLanjutId={detailId ?? undefined}
+        canVerify={canVerify}
+        onSaved={() => {
+          setError(null)
+          setRefreshKey((key) => key + 1)
+        }}
+      />
 
       <FormTindakLanjut
         key={form ? `${form.mode}-${form.tindakLanjutId}` : "closed"}
