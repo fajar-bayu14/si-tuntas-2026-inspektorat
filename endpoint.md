@@ -25,10 +25,13 @@ Token Sanctum disimpan frontend di `localStorage` bila "Remember me" dicentang, 
 
 ### Peran yang boleh login
 
+SI-Tuntas hanya dapat diakses oleh tiga role portal:
+
 - Objek Pemeriksaan (auditee)
 - Anev
-- Super Admin
 - Administrator
+
+Akun yang hanya memiliki role `Super Admin` ditolak dengan `403`. Akun `Super Admin` yang juga memegang role `Administrator` atau `Anev` tetap dapat masuk.
 
 ## Ringkasan Endpoint
 
@@ -48,8 +51,10 @@ Token Sanctum disimpan frontend di `localStorage` bila "Remember me" dicentang, 
 | POST | `/tindak-lanjut/{id}/bukti` | Ya | Auditee | Tambah berkas bukti |
 | GET | `/tindak-lanjut/{id}/bukti/{bukti}` | Ya | Semua | Unduh berkas bukti |
 | DELETE | `/tindak-lanjut/{id}/bukti/{bukti}` | Ya | Auditee | Hapus berkas bukti |
-| GET | `/pelaporan-penugasan` | Ya | Anev, Administrator, Super Admin | Daftar LHP terbit untuk dipilih |
-| GET | `/pelaporan-penugasan/{id}` | Ya | Anev, Administrator, Super Admin | Detail temuan dan rekomendasi per LHP |
+| GET | `/pelaporan-penugasan` | Ya | Auditee (objeknya), Anev, Administrator | Daftar LHP terbit berarsip aktif |
+| GET | `/pelaporan-penugasan/{id}` | Ya | Auditee (objeknya), Anev, Administrator | Detail LHP, dokumen, temuan, rekomendasi |
+| GET | `/pelaporan-penugasan/{id}/dokumen/stream` | Ya | Auditee (objeknya), Anev, Administrator | Pratinjau PDF LHP resmi (inline) |
+| GET | `/pelaporan-penugasan/{id}/dokumen/unduh` | Ya | Auditee (objeknya), Anev, Administrator | Unduh PDF LHP resmi (attachment) |
 | GET | `/rekomendasi` | Ya | Auditee | Daftar rekomendasi objek beserta status tindak lanjut |
 
 Semua path di atas relatif terhadap base URL, misalnya `http://localhost:8000/api/login`.
@@ -146,7 +151,7 @@ Response `200`:
 `GET /tindak-lanjut`
 
 - Auditee: hanya tindak lanjut milik objek pengawasannya
-- Anev/Admin/Super Admin: semua data
+- Anev/Administrator: semua data
 - Urutan: terbaru lebih dulu
 
 Response `200`:
@@ -413,9 +418,9 @@ Error: `403` beda objek pengawasan, `404` bila `bukti` bukan milik tindak lanjut
 
 `GET /pelaporan-penugasan`
 
-Hanya Anev, Administrator, dan Super Admin. Auditee mendapat `403`.
+Dapat diakses Auditee, Anev, dan Administrator. Untuk Auditee, daftar dibatasi pada pelaporan dari objek pengawasannya sendiri; Auditee tanpa `objek_pengawasan_id` mendapat `403`.
 
-Hanya mengembalikan pelaporan berstatus `LHP_TERBIT` yang rencana penugasannya `ACCEPTED`.
+Hanya mengembalikan pelaporan berstatus `LHP_TERBIT`, rencana penugasannya `ACCEPTED`, dan memiliki arsip LHP berstatus `AKTIF`.
 
 Query parameter (opsional):
 
@@ -458,11 +463,11 @@ Response `200`:
 
 Pakai `id` pelaporan ini pada endpoint detail di bawah.
 
-## 15. Detail Temuan dan Rekomendasi per LHP
+## 15. Detail LHP, Temuan, dan Rekomendasi
 
 `GET /pelaporan-penugasan/{id}`
 
-Hanya Anev, Administrator, dan Super Admin. Auditee `403`. Pelaporan yang belum `LHP_TERBIT` atau rencananya belum `ACCEPTED` juga `403`; id yang tidak ada `404`.
+Dapat diakses Auditee (hanya objeknya), Anev, dan Administrator. Pelaporan yang belum `LHP_TERBIT`, rencananya belum `ACCEPTED`, atau milik objek lain mendapat `403`; pelaporan tanpa arsip LHP `AKTIF` dan id yang tidak ada mendapat `404`.
 
 Response `200`:
 
@@ -477,6 +482,14 @@ Response `200`:
     "no_st": "ST-001/2026",
     "objek_pengawasan": "NAMA OBJEK",
     "jenis_penugasan": "Audit Kinerja"
+  },
+  "dokumen": {
+    "original_name": "LHP_final_ttd.pdf",
+    "versi": 1,
+    "tanggal_surat": "01/12/2026",
+    "is_signed": true,
+    "stream_url": "http://localhost:8000/api/pelaporan-penugasan/<id>/dokumen/stream",
+    "download_url": "http://localhost:8000/api/pelaporan-penugasan/<id>/dokumen/unduh"
   },
   "temuan": [
     {
@@ -502,6 +515,8 @@ Response `200`:
   ]
 }
 ```
+
+`dokumen` berasal dari arsip LHP berstatus `AKTIF`. `original_name` adalah nama berkas asli, `versi` adalah versi arsip, `is_signed` menandai berkas resmi bertanda tangan, dan `stream_url`/`download_url` adalah URL siap pakai untuk pratinjau dan unduhan. Jangan menyusun URL sendiri.
 
 Endpoint ini hanya untuk menampilkan. Tidak ada endpoint tulis temuan/rekomendasi; pengelolaannya tetap di web internal Anev.
 
@@ -568,6 +583,46 @@ Response `200`:
 - `kirim-ulang`, ubah, dan hapus hanya boleh oleh akun pembuat tindak lanjut, bukan sekadar akun lain pada objek yang sama.
 - Status `MENUNGGU_VERIFIKASI` belum dipakai backend; abaikan nilai itu.
 
+## 17. Pratinjau dan Unduh Berkas PDF LHP
+
+> Menunggu deploy change `api-lhp-dokumen-pdf` di backend e-audit-2026. Sampai backend terpasang, endpoint di bagian ini belum aktif.
+
+`GET /pelaporan-penugasan/{id}/dokumen/stream`
+
+Mengirim berkas PDF LHP resmi secara inline untuk ditampilkan di peramban. Akses sama seperti detail: Auditee hanya untuk objeknya, Anev/Administrator untuk semua. Pelaporan harus `LHP_TERBIT`, rencana `ACCEPTED`, dan memiliki arsip LHP `AKTIF`.
+
+Response `200`:
+
+- `Content-Type: application/pdf`
+- `Content-Disposition: inline; filename="..."`
+
+`GET /pelaporan-penugasan/{id}/dokumen/unduh`
+
+Mengirim berkas yang sama sebagai lampiran.
+
+Response `200`:
+
+- `Content-Type: application/pdf`
+- `Content-Disposition: attachment; filename="..."`
+
+Kedua endpoint memakai `Cache-Control: no-store, no-cache, must-revalidate`. Error: `401` tanpa token, `403` role atau objek tidak berhak atau LHP belum terbit, `404` arsip LHP tidak ada.
+
+Pratinjau tidak bisa memakai URL API langsung sebagai `src` karena header `Authorization` tidak ikut pada `<iframe>` atau `<embed>`. Ambil berkas dengan `fetch` ber-Bearer, jadikan blob, lalu pakai object URL:
+
+```ts
+const response = await fetch(dokumen.stream_url, {
+  headers: {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/pdf",
+  },
+})
+const blob = await response.blob()
+const objectUrl = URL.createObjectURL(blob)
+// pasang objectUrl ke <iframe src>, lalu URL.revokeObjectURL(objectUrl) saat unmount
+```
+
+Untuk tombol unduh, ambil `dokumen.download_url` dengan cara yang sama lalu picu unduhan dari blob. Gunakan `dokumen.original_name` sebagai nama berkas.
+
 ## Contoh Alur dengan curl
 
 ```bash
@@ -600,7 +655,7 @@ curl -s "$BASE/rekomendasi" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json'
 
-# Anev/Admin: pilih LHP lalu lihat temuan dan rekomendasinya
+# Anev/Admin/Auditee: pilih LHP lalu lihat dokumen, temuan, dan rekomendasinya
 curl -s "$BASE/pelaporan-penugasan?search=LHP" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json'
@@ -608,6 +663,17 @@ curl -s "$BASE/pelaporan-penugasan?search=LHP" \
 curl -s "$BASE/pelaporan-penugasan/<pelaporan_id>" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/json'
+
+# Pratinjau PDF LHP
+curl -sL "$BASE/pelaporan-penugasan/<pelaporan_id>/dokumen/stream" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/pdf' \
+  -o lhp.pdf
+
+# Unduh PDF LHP
+curl -sL "$BASE/pelaporan-penugasan/<pelaporan_id>/dokumen/unduh" \
+  -H "Authorization: Bearer $TOKEN" \
+  -o lhp.pdf
 
 # Verifikasi (Anev/Administrator)
 curl -s -X POST "$BASE/tindak-lanjut/<id>/verifikasi" \
@@ -640,8 +706,11 @@ curl -sL "$BASE/tindak-lanjut/<id>/bukti/<bukti_id>" \
 
 - Jangan mengarang data. Ambil dari endpoint di atas.
 - Di kode frontend, jangan menulis `fetch` mentah di komponen. Semua akses API lewat `src/lib/api.ts`; `request()` sudah mengirim `Authorization: Bearer` bila token tersedia.
+- SI-Tuntas hanya untuk tiga role: Auditee, Anev, dan Administrator. Akun yang hanya berrole Super Admin ditolak `403`.
 - Captcha login bersifat sekali pakai. Ambil `GET /captcha` baru setelah setiap login gagal.
-- Selalu kirim `Accept: application/json`.
+- Selalu kirim `Accept: application/json`, kecuali untuk endpoint PDF yang memakai `Accept: application/pdf`.
+- LHP resmi selalu ditampilkan lewat `dokumen.stream_url` dan `dokumen.download_url` dari detail, bukan `file_path` arsip.
+- Pratinjau PDF butuh `fetch` blob ber-Bearer lalu `URL.createObjectURL`. Jangan memasang URL API langsung ke `src` karena header `Authorization` tidak terkirim.
 - `422` = validasi, `401` = belum/tidak terautentikasi, `403` = peran atau kepemilikan data, `404` = data tidak ada, `409` = konflik status/bisnis.
 - Backend dan SI-Tuntas memakai satu database yang sama, tetapi SI-Tuntas tetap harus lewat API, bukan koneksi database langsung.
-- Sumber kontrak: `routes/api.php`, `app/Http/Controllers/Api/ApiAuthController.php`, `app/Http/Controllers/Api/CaptchaController.php`, `app/Http/Controllers/Api/TindakLanjutController.php`, `app/Http/Controllers/Api/TemuanRekomendasiController.php` di project e-audit-2026.
+- Sumber kontrak: `routes/api.php`, `app/Http/Controllers/Api/ApiAuthController.php`, `app/Http/Controllers/Api/CaptchaController.php`, `app/Http/Controllers/Api/TindakLanjutController.php`, `app/Http/Controllers/Api/TemuanRekomendasiController.php`, dan `app/Http/Controllers/Api/LhpDokumenController.php` di project e-audit-2026.
