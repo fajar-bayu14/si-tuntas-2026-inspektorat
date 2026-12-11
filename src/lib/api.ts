@@ -151,6 +151,63 @@ export interface PelaporanLhpDetailResponse {
   temuan: TemuanLhp[]
 }
 
+export interface DokumenNhp {
+  id: string
+  versi: number
+  tanggal_surat: string | null
+  original_name: string
+  keterangan: string | null
+  is_signed: boolean
+  stream_url: string
+  download_url: string
+}
+
+export interface Nhp {
+  id: string
+  rencana_penugasan_id: string | null
+  no_st: string | null
+  tanggal_no_st: string | null
+  judul_penugasan: string | null
+  objek_pengawasan: string | null
+  jenis_penugasan: string | null
+  tanggal_nhp: string | null
+  status: string
+  status_label: string
+  tenggat_tanggapan: string | null
+  sisa_hari_tanggapan: number
+  is_tenggat_expired: boolean
+  is_dianggap_setuju: boolean
+  can_kirim_tanggapan: boolean
+  has_berita_acara: boolean
+  has_tanggapan: boolean
+}
+
+export interface NhpDetailResponse {
+  rencana: {
+    id: string
+    no_st: string | null
+    tanggal_no_st_keluar: string | null
+    judul_penugasan: string | null
+    objek_pengawasan: string | null
+    jenis_penugasan: string | null
+  }
+  pelaporan: {
+    id: string
+    status: string
+    status_label: string
+    tanggal_nhp: string | null
+    catatan_terakhir: string | null
+    tenggat_tanggapan: string | null
+    sisa_hari_tanggapan: number
+    is_tenggat_expired: boolean
+    is_dianggap_setuju: boolean
+  }
+  dokumen: DokumenNhp
+  berita_acara: DokumenNhp | null
+  tanggapan: DokumenNhp | null
+  can_kirim_tanggapan: boolean
+}
+
 export interface RekomendasiTindakLanjut {
   id: string
   status: TindakLanjutStatus
@@ -348,6 +405,38 @@ export async function getPelaporanLhpDetail(
 ): Promise<PelaporanLhpDetailResponse> {
   return request<PelaporanLhpDetailResponse>(
     `/pelaporan-penugasan/${encodeURIComponent(id)}`,
+  )
+}
+
+export async function getNhpList(
+  params: { search?: string; page?: number; per_page?: number } = {},
+): Promise<Paginated<Nhp>> {
+  const query = new URLSearchParams()
+  if (params.search) query.set("search", params.search)
+  if (params.page) query.set("page", String(params.page))
+  if (params.per_page) query.set("per_page", String(params.per_page))
+
+  const suffix = query.toString()
+  return request<Paginated<Nhp>>(`/nhp${suffix ? `?${suffix}` : ""}`)
+}
+
+export async function getNhpDetail(id: string): Promise<NhpDetailResponse> {
+  return request<NhpDetailResponse>(`/nhp/${encodeURIComponent(id)}`)
+}
+
+export async function kirimTanggapanNhp(
+  id: string,
+  input: { file_tanggapan: File; catatan?: string },
+): Promise<NhpDetailResponse> {
+  const form = new FormData()
+  form.append("file_tanggapan", input.file_tanggapan)
+  if (input.catatan) {
+    form.append("catatan", input.catatan)
+  }
+
+  return request<NhpDetailResponse>(
+    `/nhp/${encodeURIComponent(id)}/tanggapan`,
+    { method: "POST", body: form },
   )
 }
 

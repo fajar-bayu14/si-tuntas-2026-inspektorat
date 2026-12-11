@@ -10,10 +10,13 @@ import {
   fetchDokumenLhpBlob,
   getAllRekomendasi,
   getCaptcha,
+  getNhpDetail,
+  getNhpList,
   getPelaporanLhpDetail,
   getPelaporanLhpList,
   getRekomendasiList,
   getTindakLanjutDetail,
+  kirimTanggapanNhp,
   kirimUlangTindakLanjut,
   login,
   logout,
@@ -247,6 +250,96 @@ describe("pelaporan LHP requests", () => {
         "http://localhost:8000/api/pelaporan-penugasan/lhp-1/dokumen/unduh",
       ),
     ).rejects.toBeInstanceOf(NetworkError)
+  })
+})
+
+describe("nhp requests", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubToken() {
+    const tokens = new Map([[TOKEN_KEY, "token-123"]])
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => tokens.get(key) ?? null },
+    })
+  }
+
+  it("sends search and pagination as query params", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          current_page: 1,
+          data: [{ id: "nhp-1" }],
+          last_page: 1,
+          total: 1,
+        }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const result = await getNhpList({
+      search: "ST 1",
+      page: 1,
+      per_page: 10,
+    })
+
+    expect(result.total).toBe(1)
+    const [url] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/nhp?")
+    expect(String(url)).toContain("search=ST+1")
+    expect(String(url)).toContain("page=1")
+    expect(String(url)).toContain("per_page=10")
+  })
+
+  it("fetches NHP detail by encoded id", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ pelaporan: { id: "nhp-1" } }), {
+        status: 200,
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const detail = await getNhpDetail("nhp/1")
+
+    expect(detail.pelaporan.id).toBe("nhp-1")
+    const [url] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain("/nhp/nhp%2F1")
+  })
+
+  it("sends tanggapan as multipart without a manual content type", async () => {
+    stubToken()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ pelaporan: { id: "nhp-1" } }), {
+        status: 201,
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const file = new File(["isi"], "tanggapan.pdf", {
+      type: "application/pdf",
+    })
+    await kirimTanggapanNhp("nhp-1", {
+      file_tanggapan: file,
+      catatan: "Tanggapan resmi.",
+    })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    const requestInit = init as RequestInit
+    expect(String(url)).toContain("/nhp/nhp-1/tanggapan")
+    expect(requestInit.method).toBe("POST")
+    expect(requestInit.body).toBeInstanceOf(FormData)
+
+    const body = requestInit.body as FormData
+    expect((body.get("file_tanggapan") as File).name).toBe("tanggapan.pdf")
+    expect(body.get("catatan")).toBe("Tanggapan resmi.")
+
+    const headers = requestInit.headers as Record<string, string>
+    expect(headers.Authorization).toBe("Bearer token-123")
+    expect(headers["Content-Type"]).toBeUndefined()
   })
 })
 

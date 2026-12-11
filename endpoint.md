@@ -56,6 +56,15 @@ Akun yang hanya memiliki role `Super Admin` ditolak dengan `403`. Akun `Super Ad
 | GET | `/pelaporan-penugasan/{id}/dokumen/stream` | Ya | Auditee (objeknya), Anev, Administrator | Pratinjau PDF LHP resmi (inline) |
 | GET | `/pelaporan-penugasan/{id}/dokumen/unduh` | Ya | Auditee (objeknya), Anev, Administrator | Unduh PDF LHP resmi (attachment) |
 | GET | `/rekomendasi` | Ya | Auditee | Daftar rekomendasi objek beserta status tindak lanjut |
+| GET | `/nhp` | Ya | Auditee (objeknya), Anev, Administrator | Daftar NHP yang sudah disampaikan ke objek |
+| GET | `/nhp/{id}` | Ya | Auditee (objeknya), Anev, Administrator | Detail NHP, Berita Acara, dan tanggapan |
+| GET | `/nhp/{id}/dokumen/stream` | Ya | Auditee (objeknya), Anev, Administrator | Pratinjau PDF NHP resmi (inline) |
+| GET | `/nhp/{id}/dokumen/unduh` | Ya | Auditee (objeknya), Anev, Administrator | Unduh PDF NHP resmi (attachment) |
+| GET | `/nhp/{id}/berita-acara/stream` | Ya | Auditee (objeknya), Anev, Administrator | Pratinjau PDF Berita Acara NHP (inline) |
+| GET | `/nhp/{id}/berita-acara/unduh` | Ya | Auditee (objeknya), Anev, Administrator | Unduh PDF Berita Acara NHP (attachment) |
+| POST | `/nhp/{id}/tanggapan` | Ya | Auditee (objeknya) | Kirim surat tanggapan NHP, sekali saja |
+| GET | `/nhp/{id}/tanggapan/stream` | Ya | Auditee (objeknya), Anev, Administrator | Pratinjau PDF tanggapan NHP (inline) |
+| GET | `/nhp/{id}/tanggapan/unduh` | Ya | Auditee (objeknya), Anev, Administrator | Unduh PDF tanggapan NHP (attachment) |
 
 Semua path di atas relatif terhadap base URL, misalnya `http://localhost:8000/api/login`.
 
@@ -623,6 +632,189 @@ const objectUrl = URL.createObjectURL(blob)
 
 Untuk tombol unduh, ambil `dokumen.download_url` dengan cara yang sama lalu picu unduhan dari blob. Gunakan `dokumen.original_name` sebagai nama berkas.
 
+## 18. Daftar NHP
+
+`GET /nhp`
+
+Dapat diakses Auditee, Anev, dan Administrator. Auditee hanya melihat NHP milik objek pengawasannya sendiri; Auditee tanpa `objek_pengawasan_id` mendapat `403`.
+
+Hanya mengembalikan NHP yang sudah resmi disampaikan ke objek pemeriksaan, yaitu pelaporan yang sudah mencapai `NHP_DISAMPAIKAN` atau tahap LHP setelahnya, rencana penugasannya `ACCEPTED`, dan memiliki arsip NHP berstatus `AKTIF`. NHP yang masih disusun, direviu, atau menunggu tanda tangan tidak muncul.
+
+Query parameter (opsional):
+
+- `search`: mencocokkan nomor ST atau judul penugasan
+- `page`: halaman, default `1`
+- `per_page`: jumlah per halaman, default `10`, minimum `5`, maksimum `50`
+
+Response `200`:
+
+```json
+{
+  "current_page": 1,
+  "data": [
+    {
+      "id": "uuid",
+      "rencana_penugasan_id": "uuid",
+      "no_st": "ST-001/2026",
+      "tanggal_no_st": "20/11/2026",
+      "judul_penugasan": "Audit Kinerja",
+      "objek_pengawasan": "NAMA OBJEK",
+      "jenis_penugasan": "Audit Kinerja",
+      "tanggal_nhp": "01/12/2026",
+      "status": "NHP_DISAMPAIKAN",
+      "status_label": "NHP Disampaikan ke Objek",
+      "tenggat_tanggapan": "04/12/2026",
+      "sisa_hari_tanggapan": 2,
+      "is_tenggat_expired": false,
+      "is_dianggap_setuju": false,
+      "can_kirim_tanggapan": true,
+      "has_berita_acara": true,
+      "has_tanggapan": false
+    }
+  ],
+  "first_page_url": "...",
+  "from": 1,
+  "last_page": 1,
+  "last_page_url": "...",
+  "links": [],
+  "next_page_url": null,
+  "path": "...",
+  "per_page": 10,
+  "prev_page_url": null,
+  "to": 1,
+  "total": 1
+}
+```
+
+Pakai `id` pelaporan ini pada endpoint detail dan dokumen di bawah.
+
+- `tenggat_tanggapan`: batas akhir tanggapan, dihitung 3 hari kerja dari tanggal NHP dikirim. `null` bila tanggal kirim belum tercatat.
+- `sisa_hari_tanggapan`: sisa hari kerja menuju tenggat. Bernilai `0` bila tenggat sudah lewat atau tidak ada tenggat.
+- `is_tenggat_expired`: `true` bila status masih `NHP_DISAMPAIKAN` tetapi tenggat sudah lewat.
+- `is_dianggap_setuju`: `true` bila NHP sudah otomatis dianggap disetujui karena tenggat lewat tanpa tanggapan.
+- `can_kirim_tanggapan`: `true` hanya untuk Auditee pemilik objek, saat status `NHP_DISAMPAIKAN` dan tenggat belum lewat. Selalu `false` untuk Anev/Administrator.
+- `has_berita_acara`, `has_tanggapan`: menandai apakah arsip aktif tersedia.
+
+Saat daftar dimuat, backend ikut memproses NHP `NHP_DISAMPAIKAN` yang tenggatnya sudah lewat: status berubah menjadi `DRAFT_LHP`, `catatan_terakhir` diperbarui, dan log `NHP_DIANGGAP_SETUJU` ditulis. Jadi `status` pada response bisa sudah berubah dari kondisi sebelumnya.
+
+## 19. Detail NHP
+
+`GET /nhp/{id}`
+
+Akses sama seperti daftar. Pelaporan yang statusnya masih tahap NHP (belum `NHP_DISAMPAIKAN`) atau milik objek lain mendapat `403`; id yang tidak ada atau pelaporan tanpa arsip NHP `AKTIF` mendapat `404`.
+
+Response `200`:
+
+```json
+{
+  "rencana": {
+    "id": "uuid",
+    "no_st": "ST-001/2026",
+    "tanggal_no_st_keluar": "20/11/2026",
+    "judul_penugasan": "Audit Kinerja",
+    "objek_pengawasan": "NAMA OBJEK",
+    "jenis_penugasan": "Audit Kinerja"
+  },
+  "pelaporan": {
+    "id": "uuid",
+    "status": "NHP_DISAMPAIKAN",
+    "status_label": "NHP Disampaikan ke Objek",
+    "tanggal_nhp": "01/12/2026",
+    "catatan_terakhir": "NHP dikirim ke objek pemeriksaan.",
+    "tenggat_tanggapan": "04/12/2026",
+    "sisa_hari_tanggapan": 2,
+    "is_tenggat_expired": false,
+    "is_dianggap_setuju": false
+  },
+  "dokumen": {
+    "id": "uuid",
+    "versi": 1,
+    "tanggal_surat": "01/12/2026",
+    "original_name": "NHP_final_ttd.pdf",
+    "keterangan": null,
+    "is_signed": true,
+    "stream_url": "http://localhost:8000/api/nhp/<id>/dokumen/stream",
+    "download_url": "http://localhost:8000/api/nhp/<id>/dokumen/unduh"
+  },
+  "berita_acara": {
+    "id": "uuid",
+    "versi": 1,
+    "tanggal_surat": "01/12/2026",
+    "original_name": "Berita_Acara_NHP_ttd.pdf",
+    "keterangan": null,
+    "is_signed": true,
+    "stream_url": "http://localhost:8000/api/nhp/<id>/berita-acara/stream",
+    "download_url": "http://localhost:8000/api/nhp/<id>/berita-acara/unduh"
+  },
+  "tanggapan": null,
+  "can_kirim_tanggapan": true
+}
+```
+
+- `dokumen` selalu ada karena detail hanya terbuka bila arsip NHP aktif tersedia.
+- `berita_acara` dan `tanggapan` bernilai `null` bila arsipnya belum ada. Setelah Auditee mengirim tanggapan, `tanggapan` berisi payload dokumen dengan `stream_url`/`download_url` untuk pratinjau dan unduhan.
+- Jangan menyusun URL dokumen sendiri; selalu pakai `stream_url` dan `download_url`.
+- Sama seperti daftar, endpoint ini dapat memproses NHP yang tenggatnya lewat dan mengubah statusnya menjadi `DRAFT_LHP`.
+
+## 20. Pratinjau dan Unduh PDF NHP, Berita Acara, dan Tanggapan
+
+Mengirim berkas PDF dari arsip aktif dengan aturan akses yang sama seperti detail.
+
+| Endpoint | Isi | `Content-Disposition` |
+| --- | --- | --- |
+| `GET /nhp/{id}/dokumen/stream` | PDF NHP | `inline` |
+| `GET /nhp/{id}/dokumen/unduh` | PDF NHP | `attachment` |
+| `GET /nhp/{id}/berita-acara/stream` | PDF Berita Acara | `inline` |
+| `GET /nhp/{id}/berita-acara/unduh` | PDF Berita Acara | `attachment` |
+| `GET /nhp/{id}/tanggapan/stream` | PDF surat tanggapan | `inline` |
+| `GET /nhp/{id}/tanggapan/unduh` | PDF surat tanggapan | `attachment` |
+
+Response `200`:
+
+- `Content-Type: application/pdf`
+- `Content-Disposition: inline; filename="..."` atau `attachment; filename="..."`
+- `Cache-Control: no-store, no-cache, must-revalidate`
+
+Error: `401` tanpa token, `403` role/objek tidak berhak atau NHP belum disampaikan, `404` arsip dokumen yang diminta tidak ada. Pratinjau tetap memakai `fetch` blob ber-Bearer seperti pada bagian 17; jangan pasang URL API langsung ke `src`.
+
+## 21. Kirim Tanggapan NHP
+
+`POST /nhp/{id}/tanggapan`
+
+Hanya Auditee pemilik objek pengawasan. Anev/Administrator, Auditee objek lain, atau Auditee tanpa `objek_pengawasan_id` mendapat `403`.
+
+Body `multipart/form-data`:
+
+| Field | Wajib | Aturan |
+| --- | --- | --- |
+| `file_tanggapan` | Ya | Berkas PDF, maksimal 20MB |
+| `catatan` | Tidak | Teks maksimal 3000 karakter |
+
+```bash
+curl -s -X POST "$BASE/nhp/<pelaporan_id>/tanggapan" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json' \
+  -F 'file_tanggapan=@/path/ke/surat-tanggapan.pdf' \
+  -F 'catatan=Tanggapan resmi objek pemeriksaan'
+```
+
+Response `201` memakai bentuk yang sama dengan detail NHP, dengan `pelaporan.status` sudah menjadi `DRAFT_LHP` dan `tanggapan` terisi.
+
+Aturan bisnis:
+
+- Tanggapan hanya bisa dikirim saat status `NHP_DISAMPAIKAN` dan tenggat belum lewat. Selain itu balasan `409`.
+- Tanggapan hanya boleh dikirim sekali. Percobaan kedua setelah status berubah mendapat `409`.
+- Berkas disimpan sebagai arsip `TANGGAPAN_NHP` aktif; status pelaporan berubah ke `DRAFT_LHP` dan log `KIRIM_TANGGAPAN_NHP` ditulis.
+- Tenggat lewat tanpa tanggapan membuat NHP otomatis dianggap disetujui (`NHP_DIANGGAP_SETUJU`) dan statusnya menjadi `DRAFT_LHP`. Setelah itu `tanggapan` tetap `null` dan `is_dianggap_setuju` bernilai `true`.
+
+Error:
+
+- `403` bukan Auditee, objek lain, atau belum terhubung ke objek
+- `409` status bukan `NHP_DISAMPAIKAN` atau tenggat sudah lewat
+- `422` berkas tidak ada, bukan PDF, lebih dari 20MB, atau `catatan` lebih dari 3000 karakter
+
+Tidak ada endpoint untuk membuat, mengunggah, merevisi, atau mengubah NHP/Berita Acara dari SI-Tuntas. Semua pengelolaan NHP tetap di web internal e-audit; satu-satunya aksi tulis di portal adalah mengirim tanggapan.
+
 ## Contoh Alur dengan curl
 
 ```bash
@@ -675,6 +867,37 @@ curl -sL "$BASE/pelaporan-penugasan/<pelaporan_id>/dokumen/unduh" \
   -H "Authorization: Bearer $TOKEN" \
   -o lhp.pdf
 
+# Anev/Admin/Auditee: daftar NHP yang sudah disampaikan
+curl -s "$BASE/nhp?search=ST-001" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json'
+
+# Detail NHP beserta Berita Acara dan tanggapan
+curl -s "$BASE/nhp/<pelaporan_id>" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json'
+
+# Pratinjau dan unduh PDF NHP / Berita Acara / tanggapan
+curl -sL "$BASE/nhp/<pelaporan_id>/dokumen/stream" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/pdf' \
+  -o nhp.pdf
+
+curl -sL "$BASE/nhp/<pelaporan_id>/berita-acara/unduh" \
+  -H "Authorization: Bearer $TOKEN" \
+  -o berita-acara-nhp.pdf
+
+curl -sL "$BASE/nhp/<pelaporan_id>/tanggapan/unduh" \
+  -H "Authorization: Bearer $TOKEN" \
+  -o tanggapan-nhp.pdf
+
+# Auditee: kirim tanggapan NHP (sekali saja, saat tenggat belum lewat)
+curl -s -X POST "$BASE/nhp/<pelaporan_id>/tanggapan" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json' \
+  -F 'file_tanggapan=@/path/ke/surat-tanggapan.pdf' \
+  -F 'catatan=Tanggapan resmi objek pemeriksaan'
+
 # Verifikasi (Anev/Administrator)
 curl -s -X POST "$BASE/tindak-lanjut/<id>/verifikasi" \
   -H "Authorization: Bearer $TOKEN" \
@@ -710,7 +933,11 @@ curl -sL "$BASE/tindak-lanjut/<id>/bukti/<bukti_id>" \
 - Captcha login bersifat sekali pakai. Ambil `GET /captcha` baru setelah setiap login gagal.
 - Selalu kirim `Accept: application/json`, kecuali untuk endpoint PDF yang memakai `Accept: application/pdf`.
 - LHP resmi selalu ditampilkan lewat `dokumen.stream_url` dan `dokumen.download_url` dari detail, bukan `file_path` arsip.
+- NHP, Berita Acara, dan surat tanggapan juga memakai `stream_url`/`download_url` dari response; jangan susun URL sendiri.
+- NHP hanya muncul setelah resmi disampaikan. Jangan tampilkan data NHP dari sumber lain sebelum statusnya lewat `NHP_DISAMPAIKAN`.
+- `GET /nhp` dan `GET /nhp/{id}` dapat mengubah status NHP yang tenggatnya sudah lewat menjadi `DRAFT_LHP` (dianggap disetujui). Muat ulang daftar/detail setelah memanggilnya bila perlu data terbaru.
+- Satu-satunya aksi tulis NHP di portal adalah `POST /nhp/{id}/tanggapan` oleh Auditee pemilik objek. Tidak ada endpoint unggah, revisi, atau persetujuan NHP.
 - Pratinjau PDF butuh `fetch` blob ber-Bearer lalu `URL.createObjectURL`. Jangan memasang URL API langsung ke `src` karena header `Authorization` tidak terkirim.
 - `422` = validasi, `401` = belum/tidak terautentikasi, `403` = peran atau kepemilikan data, `404` = data tidak ada, `409` = konflik status/bisnis.
 - Backend dan SI-Tuntas memakai satu database yang sama, tetapi SI-Tuntas tetap harus lewat API, bukan koneksi database langsung.
-- Sumber kontrak: `routes/api.php`, `app/Http/Controllers/Api/ApiAuthController.php`, `app/Http/Controllers/Api/CaptchaController.php`, `app/Http/Controllers/Api/TindakLanjutController.php`, `app/Http/Controllers/Api/TemuanRekomendasiController.php`, dan `app/Http/Controllers/Api/LhpDokumenController.php` di project e-audit-2026.
+- Sumber kontrak: `routes/api.php`, `app/Http/Controllers/Api/ApiAuthController.php`, `app/Http/Controllers/Api/CaptchaController.php`, `app/Http/Controllers/Api/TindakLanjutController.php`, `app/Http/Controllers/Api/TemuanRekomendasiController.php`, `app/Http/Controllers/Api/LhpDokumenController.php`, dan `app/Http/Controllers/Api/NhpController.php` di project e-audit-2026.
