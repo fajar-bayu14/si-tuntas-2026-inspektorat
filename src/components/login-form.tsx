@@ -91,7 +91,7 @@ export function LoginForm({
       {...props}
     >
       {/* Left panel: Branding & Isometric Illustration */}
-      <section className="flex flex-col justify-between bg-linear-to-br from-[#ffffff] via-[#f6fafd] to-[#dbeaf4] px-8 py-10 sm:px-14 lg:px-[68px] lg:pt-[64px] lg:pb-[66px]">
+      <section className="hidden flex-col justify-between bg-linear-to-br from-[#ffffff] via-[#f6fafd] to-[#dbeaf4] px-8 py-10 sm:px-14 lg:flex lg:px-[68px] lg:pt-[64px] lg:pb-[66px]">
         <header className="flex items-center gap-[14px]">
           <Image
             src="/images/logo-purworejo.png"
@@ -135,13 +135,13 @@ export function LoginForm({
 
       {/* Right panel: Building Background & Frosted Glass Login Card */}
       <section
-        className="relative flex min-h-[600px] items-center justify-center bg-cover bg-center bg-no-repeat p-6 sm:p-10"
+        className="relative flex min-h-svh items-center justify-center bg-cover bg-center bg-no-repeat p-4 sm:p-10"
         style={{
           backgroundImage:
             "linear-gradient(150deg, rgba(24,81,162,0.92) 0%, rgba(52,169,189,0.65) 55%, rgba(211,167,59,0.55) 100%), url('/images/login-bg-right.jpg')",
         }}
       >
-        <div className="w-full max-w-[447px] rounded-[20px] border border-white/70 bg-[#eef7fc]/88 px-[33px] pt-[36px] pb-[34px] shadow-[0_20px_50px_rgba(7,35,70,0.22)] backdrop-blur-md lg:-translate-x-[14px] lg:translate-y-[26px]">
+        <div className="w-full max-w-[447px] rounded-[20px] border border-white/70 bg-[#eef7fc]/88 px-6 pt-[36px] pb-[34px] shadow-[0_20px_50px_rgba(7,35,70,0.22)] backdrop-blur-md sm:px-[33px] lg:-translate-x-[14px] lg:translate-y-[26px]">
           <div className="text-center">
             <h1 className="text-[25px] leading-tight font-bold tracking-[-0.015em] text-[#112438]">
               Selamat Datang di Si-Tuntas
